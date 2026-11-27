@@ -139,7 +139,7 @@ $('saveSet').onclick=()=>{
   store.set('cfg',cfg);$('setStatus').textContent='已保存 ✓';setTimeout(()=>{$('setPanel').hidden=true},700);
 };
 $('testSet').onclick=async()=>{
-  cfg.claude=$('kClaude').value.trim();$('setStatus').textContent='测试中…';
+  const kv=$('kClaude').value.trim();if(kv)cfg.claude=kv;$('setStatus').textContent='测试中…';
   try{const t=await claude(MODEL_FAST,'只回复：成功','测试',20);$('setStatus').textContent='✅ 翻译可以用：'+t}
   catch(e){$('setStatus').textContent='❌ '+e.message}
 };
@@ -150,7 +150,7 @@ const MODEL_FAST='claude-haiku-5-5', MODEL_GOOD='claude-sonnet-5-5';
 async function claude(model,system,user,max){
   if(!cfg.claude)throw new Error('请先在 ⚙️ 设置 里填 Claude API Key');
   const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':cfg.claude,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-    body:JSON.stringify({model,max_tokens:max||600,system,messages:[{role:'user',content:user}]})});
+    body:JSON.stringify({model,max_tokens:Math.max(max||600,2500),system,messages:[{role:'user',content:user}]})});
   const j=await r.json().catch(()=>({}));
   if(!r.ok)throw new Error((j.error&&j.error.message)||('HTTP '+r.status));
   return (j.content||[]).map(c=>c.text||'').join('').trim();
@@ -228,7 +228,7 @@ async function fine(){
 async function deepRead(th,box,btn){
   btn.disabled=true;box.hidden=false;box.textContent='分析中…';
   try{
-    const r=parseJSON(await claude(MODEL_GOOD,DEEP_SYS,'泰语：\n'+th,800))||{};
+    const raw=await claude(MODEL_GOOD,DEEP_SYS,'泰语：\n'+th,800);const r=parseJSON(raw)||{meaning:raw};
     box.textContent='';
     const add=(t,x)=>{if(x)box.append(el('b',null,t),el('div',null,x))};
     add('意思',r.meaning);add('语气',r.tone);add('文化 / 潜台词',r.culture);add('建议回复',r.reply_zh);
@@ -354,7 +354,7 @@ $('zhGo').onclick=async()=>{
   c.append(el('span','time',now()),el('div','th',(to==='wife'?'对老婆：':'对朋友们：')+text),big);$('rFeed').prepend(c);
   $('zhGo').disabled=true;$('zhIn').value='';
   try{
-    const r=parseJSON(await claude(MODEL_GOOD,ZH_SYS+'\n'+styleFor(to,me),'他想说的中文：\n'+text,800))||{};
+    const raw=await claude(MODEL_GOOD,ZH_SYS+'\n'+styleFor(to,me),'他想说的中文：\n'+text,800);const r=parseJSON(raw)||{th:raw};
     big.textContent=r.th||'（没有结果）';
     if(r.say)big.after(el('div','say','读音：'+r.say));
     if(r.understood)c.append(el('div','note','🤔 '+r.understood));
