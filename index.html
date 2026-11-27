@@ -147,13 +147,16 @@ if(!cfg.claude)$('setPanel').hidden=false;
 
 /* ---------- Claude API ---------- */
 const MODEL_FAST='claude-haiku-5-5', MODEL_GOOD='claude-sonnet-5-5';
-async function claude(model,system,user,max){
+async function claude(model,system,user,max,retry){
   if(!cfg.claude)throw new Error('请先在 ⚙️ 设置 里填 Claude API Key');
   const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':cfg.claude,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-    body:JSON.stringify({model,max_tokens:Math.max(max||600,2500),system,messages:[{role:'user',content:user}]})});
+    body:JSON.stringify({model,max_tokens:Math.max(max||600,4000),system,messages:[{role:'user',content:user}]})});
   const j=await r.json().catch(()=>({}));
   if(!r.ok)throw new Error((j.error&&j.error.message)||('HTTP '+r.status));
-  return (j.content||[]).map(c=>c.text||'').join('').trim();
+  const out=(j.content||[]).map(c=>c.text||'').join('').trim();
+  if(!out&&!retry)return claude(model,system,user,max,1);
+  if(!out)throw new Error('没有返回内容（'+(j.stop_reason||'')+'），请再试一次');
+  return out;
 }
 const split=t=>{const i=t.indexOf('💡');return [(i<0?t:t.slice(0,i)).trim(),i<0?'':t.slice(i+2).trim()]};
 function parseJSON(t){const a=t.indexOf('{'),b=t.lastIndexOf('}');try{return JSON.parse(t.slice(a,b+1))}catch(e){return null}}
