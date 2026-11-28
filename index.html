@@ -329,16 +329,18 @@ function startApple(){
   return ()=>{stopped=true;try{rec.stop()}catch(e){}};
 }
 
+let sxLast=0;
+setInterval(async()=>{if(listening&&cfg.eng==='soniox'&&sxLast&&Date.now()-sxLast>15000){sxLast=0;$('lStatus').textContent='⚠️ 连接卡住了，自动重新连接…';try{stopFn&&stopFn();stopFn=await startSoniox()}catch(e){setListening(false,'❌ '+e.message)}}},3000);
 async function startSoniox(){
   if(!cfg.soniox)throw new Error('请先在设置里填 Soniox Key');
   const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}});
   const ac=new (window.AudioContext||window.webkitAudioContext)();await ac.resume();
   const src=ac.createMediaStreamSource(stream);const proc=ac.createScriptProcessor(4096,1,1);
   const ws=new WebSocket('wss://stt-rt.soniox.com/transcribe-websocket',['soniox-api-key',cfg.soniox]);
-  ws.binaryType='arraybuffer';let open=false,stopped=false;
+  ws.binaryType='arraybuffer';let open=false,stopped=false;sxLast=Date.now();
   ws.onopen=()=>{open=true;ws.send(JSON.stringify({model:'stt-rt-v6',audio_format:'pcm_s16le',sample_rate:16000,num_channels:1,language_hints:['th','zh'],enable_speaker_diarization:true,enable_endpoint_detection:true}));setListening(true,'🎧 Soniox 识别中…')};
   ws.onmessage=ev=>{
-    let m;try{m=JSON.parse(ev.data)}catch(e){return}
+    sxLast=Date.now();let m;try{m=JSON.parse(ev.data)}catch(e){return}
     if(m.error_code||m.error_message){setListening(false,'❌ Soniox 出错：'+(m.error_message||m.error_code));cleanup();return}
     let interim='';
     for(const t of m.tokens||[]){
