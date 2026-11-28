@@ -287,6 +287,7 @@ setInterval(()=>{
   const n=Date.now();
   if(segText.trim()&&(n-lastHeard>1200||(n-segStart>4000&&segText.length>12)))commit();
   if(listening&&n-lastFine>30000&&fineBuf.join('').length>80)fine();
+  if(listening&&lastHeard&&n-lastHeard>600000){stopFn&&stopFn();commit();setListening(false,'⏸ 10 分钟没听到声音，已自动停止（省钱）。要继续就点开始听')}
 },500);
 
 /* ---------- wake lock ---------- */
@@ -303,7 +304,7 @@ function setListening(on,msg){
 $('listenBtn').onclick=async()=>{
   if(listening){stopFn&&stopFn();commit();setListening(false,'已停止');return}
   if(!cfg.claude){$('setPanel').hidden=false;$('setStatus').textContent='请先填 Claude API Key';return}
-  keepAwake();lastFine=Date.now();
+  keepAwake();lastFine=Date.now();lastHeard=Date.now();
   try{stopFn=cfg.eng==='soniox'?await startSoniox():startApple()}
   catch(e){setListening(false,'❌ '+e.message)}
 };
