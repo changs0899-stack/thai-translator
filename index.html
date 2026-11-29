@@ -200,6 +200,11 @@ function card(rec){
   return {c,zh,note};
 }
 const saveFeed=()=>store.set('feed',feedData.slice(0,60));
+const API='https://thai-translator-api.changs0899.workers.dev';
+const devName=()=>{const u=navigator.userAgent;return /iPhone/.test(u)?'iPhone':/iPad/.test(u)?'iPad':/Android/.test(u)?'Android':/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'其他'};
+const post=(p,b)=>fetch(API+p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b),keepalive:true}).catch(()=>{});
+const hist=r=>post('/hist',{device:devName(),th:r.th,zh:r.zh,note:r.note,me:!!r.me,fine:!!r.fine});
+post('/log',{device:devName()});
 for(const r of feedData.slice().reverse())$('feed').prepend(card(r).c);
 
 let busy=0;const queue=[];
@@ -218,7 +223,7 @@ async function translateMe(t){
     const out=await claude(MODEL_FAST,ME_SYS.replace('ME',me),'他说的中文：\n'+t,400);
     const [z,n]=split(out);const ls=z.split('\n');rec.zh=ls[0];rec.note=[ls.slice(1).join(' '),n].filter(Boolean).join(' · ');
     v.zh.textContent=rec.zh;if(rec.note){v.note.textContent=rec.note;v.note.hidden=false}
-    ctx.push('丈夫说：'+t);while(ctx.length>5)ctx.shift();fineBuf.push('（丈夫说中文：'+t+'）');feedData.unshift(rec);saveFeed();
+    ctx.push('丈夫说：'+t);while(ctx.length>5)ctx.shift();fineBuf.push('（丈夫说中文：'+t+'）');feedData.unshift(rec);saveFeed();hist(rec);
   }catch(e){v.zh.textContent='（翻译失败：'+e.message+'）'}
 }
 async function translate(th,spk){
@@ -231,7 +236,7 @@ async function translate(th,spk){
     rec.zh=z||'（没有结果）';rec.note=n;v.zh.textContent=rec.zh;if(n){v.note.textContent='💡 '+n;v.note.hidden=false}
     ctx.push((spk?'说话人'+spk+'：':'')+th+' = '+rec.zh);while(ctx.length>5)ctx.shift();
     fineBuf.push((spk?'说话人'+spk+'：':'')+th);
-    feedData.unshift(rec);saveFeed();
+    feedData.unshift(rec);saveFeed();hist(rec);
   }catch(e){v.zh.textContent='（翻译失败：'+e.message+'）'}
 }
 async function fine(){
@@ -241,7 +246,7 @@ async function fine(){
   try{
     const [z,n]=split(await claude(MODEL_GOOD,FINE_SYS,'泰语：\n'+th,1200));
     rec.zh=z;rec.note=n;v.zh.textContent=z;if(n){v.note.textContent='💡 '+n;v.note.hidden=false}
-    feedData.unshift(rec);saveFeed();
+    feedData.unshift(rec);saveFeed();hist(rec);
   }catch(e){v.zh.textContent='（整理失败：'+e.message+'）'}
   fining=false;
 }
