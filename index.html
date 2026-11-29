@@ -57,6 +57,41 @@ h2{font-size:16px;margin:18px 0 8px}
 [hidden]{display:none!important}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--red);margin-right:6px;animation:p 1s infinite}
 @keyframes p{50%{opacity:.25}}
+/* ===== WOW night theme (standalone) ===== */
+:root,:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark;--bg:#0a0b1a;--card:rgba(255,255,255,.06);--ink:#f6efe2;--mute:#a9a3b8;--line:rgba(255,255,255,.12);--gold:#f2c46d;--red:#ff7a8a;--soft:rgba(242,196,109,.12)}
+body{background:radial-gradient(700px 420px at 15% -80px,rgba(242,196,109,.28),transparent 70%),radial-gradient(600px 500px at 110% 10%,rgba(168,85,247,.30),transparent 70%),radial-gradient(500px 500px at -10% 90%,rgba(255,122,138,.18),transparent 70%),#0a0b1a;background-attachment:fixed;color:var(--ink)}
+.wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+h1{font-size:18px;font-weight:900;background:linear-gradient(90deg,#fff3d6,#f2c46d 50%,#ff9aa8);-webkit-background-clip:text;background-clip:text;color:transparent}
+h1 .btn{-webkit-text-fill-color:var(--ink)}
+.tabs{position:fixed;left:0;right:0;bottom:0;top:auto;margin:0;border-radius:0;background:rgba(14,14,32,.82);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid rgba(255,255,255,.1);padding:6px max(4vw,10px) calc(6px + env(safe-area-inset-bottom));z-index:20}
+.tabs button{min-height:52px;border-radius:14px;color:#a9a3b8}
+.tabs button[aria-selected=true]{background:linear-gradient(135deg,rgba(242,196,109,.25),rgba(255,122,138,.2));color:#fff;box-shadow:none}
+textarea,input[type=text],input[type=password],input.yr{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);color:var(--ink)}
+textarea::placeholder{color:#8f89a3}
+.btn{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);color:var(--ink)}
+.btn.go{background:linear-gradient(135deg,#f2c46d,#e7a948);border:0;color:#2a1a05}
+#listenBtn{display:block;width:150px;height:150px;min-height:0;margin:14px auto 18px;border-radius:50%;border:0;font-size:17px;font-weight:800;color:#1a1020;background:conic-gradient(from 210deg,#f2c46d,#ff9aa8,#c084fc,#f2c46d);box-shadow:0 0 0 6px rgba(255,255,255,.06),0 18px 50px rgba(242,196,109,.35),inset 0 2px 12px rgba(255,255,255,.6)}
+body.live #listenBtn{color:#06231d;background:conic-gradient(from 0deg,#5eead4,#a7f3d0,#38bdf8,#5eead4);animation:ring2 2s infinite}
+@keyframes ring2{0%{box-shadow:0 0 0 0 rgba(94,234,212,.55),0 18px 50px rgba(56,189,248,.35)}70%{box-shadow:0 0 0 30px rgba(94,234,212,0),0 18px 50px rgba(56,189,248,.35)}100%{box-shadow:0 0 0 0 rgba(94,234,212,0),0 18px 50px rgba(56,189,248,.35)}}
+@media(prefers-reduced-motion:reduce){body.live #listenBtn{animation:none}}
+.feed{display:flex;flex-direction:column;gap:12px}
+.item{position:relative;border:0;border-radius:20px;padding:14px 16px 11px;max-width:94%;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.item.her{align-self:flex-start;background:linear-gradient(160deg,rgba(242,196,109,.2),rgba(242,196,109,.05));border-top-left-radius:6px}
+.item.me{align-self:flex-end;background:linear-gradient(160deg,rgba(255,122,138,.3),rgba(168,85,247,.18));border-top-right-radius:6px}
+.item.fine{align-self:stretch;max-width:100%;background:rgba(255,255,255,.06);border:1px solid rgba(242,196,109,.6)}
+.item .zh{font-size:23px;color:#fffaf0}
+.item.me .zh{font-size:24px}
+.item .th{font-size:14px;color:#c9c2d6}
+.who{background:transparent!important;color:var(--gold);font-size:11px;padding:0;margin-bottom:4px}
+.item.me .who{color:var(--red)}
+.note{background:rgba(242,196,109,.14);color:#fbe7bf;border-radius:10px;font-size:15px}
+.item .btn.sm{background:rgba(255,255,255,.07)}
+.seg label{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.14)}
+.ph{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08)}
+.panel{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1)}
+.chip{background:rgba(255,255,255,.07);border:2px solid rgba(255,255,255,.14);color:var(--ink)}
+input,select{color-scheme:dark}
+
 </style>
 </head>
 <body>
@@ -303,7 +338,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 /* ---------- listening engines ---------- */
 let listening=false, stopFn=null;
 function setListening(on,msg){
-  listening=on;$('listenBtn').textContent=on?'■ 停止听':'🎤 开始听';$('listenBtn').classList.toggle('go',on);$('listenBtn').classList.toggle('red',!on);
+  listening=on;document.body.classList.toggle('live',on);$('listenBtn').textContent=on?'■ 停止听':'🎤 开始听';$('listenBtn').classList.toggle('go',on);$('listenBtn').classList.toggle('red',!on);
   if(msg)$('lStatus').textContent=msg;
 }
 $('listenBtn').onclick=async()=>{
