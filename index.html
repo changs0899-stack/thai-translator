@@ -4,6 +4,449 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="实时翻译">
+<meta name="theme-color" content="#c9952b">
+<title>实时翻译</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbf8f2,#14110d);--card:light-dark(#fff,#1f1a14);--ink:light-dark(#1b1712,#f3ece0);--mute:light-dark(#6f665a,#a89c8a);--line:light-dark(#e8e0d2,#33291f);--gold:#c9952b;--red:light-dark(#b3261e,#ef6b5f);--soft:light-dark(#fff4dc,#2b2315)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,"PingFang SC","Thonburi","Noto Sans Thai",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:720px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 10px) max(4vw,14px) calc(env(safe-area-inset-bottom) + 40px)}
+h1{font-size:21px;margin:2px 0 10px;display:flex;justify-content:space-between;align-items:center}
+.tabs{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--line);padding:4px;border-radius:14px;margin-bottom:12px}
+.tabs button{border:0;border-radius:10px;min-height:44px;font-weight:700;font-size:14px;font-family:inherit;background:transparent;color:var(--mute)}
+.tabs button[aria-selected=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px #0002}
+textarea,input[type=text],input[type=password],input.yr{width:100%;font-size:16px;font-family:inherit;padding:11px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}
+textarea{min-height:90px;resize:vertical;font-size:17px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.btn{min-height:44px;padding:0 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font-weight:600;font-size:15px;font-family:inherit}
+.btn.sm{min-height:34px;font-size:13px;padding:0 10px}
+.btn.go{background:var(--gold);border-color:var(--gold);color:#1b1712}
+.btn.red{background:var(--red);border-color:var(--red);color:#fff}
+.btn:disabled{opacity:.55}
+.big-btn{width:100%;min-height:58px;font-size:18px}
+.status{font-size:13px;color:var(--mute);min-height:18px;overflow-wrap:anywhere}
+.live{background:var(--soft);border-radius:12px;padding:10px 12px;font-size:15px;min-height:46px;overflow-wrap:anywhere}
+.live .lbl{font-size:12px;color:var(--mute)}
+.feed{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+.item{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:11px 13px}
+.item.fine{border:2px solid var(--gold)}
+.tag{display:inline-block;font-size:12px;font-weight:700;color:#1b1712;background:var(--gold);border-radius:6px;padding:1px 8px;margin:0 6px 4px 0}
+.item.me{border-left:5px solid var(--red)}.item.her{border-left:5px solid var(--gold)}.who{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:1px 8px;margin:0 6px 4px 0;color:#fff;background:var(--gold)}.item.me .who{background:var(--red)}
+.spk{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:1px 8px;margin-bottom:4px;color:#fff}
+.th{font-size:14px;color:var(--mute);overflow-wrap:anywhere}
+.zh{font-size:20px;line-height:1.45;font-weight:700;white-space:pre-line}
+.note{font-size:14px;margin-top:6px;padding:6px 10px;border-radius:8px;background:var(--soft)}
+.bigth{font-size:21px;line-height:1.5;font-weight:600}
+.say{font-size:14px;color:var(--gold)}
+.back{color:var(--mute);font-size:14px;margin-top:6px}
+.deep{margin-top:8px;font-size:15px;border-top:1px dashed var(--line);padding-top:8px}
+.deep b{display:block;font-size:13px;color:var(--mute);margin-top:6px}
+.time{font-size:12px;color:var(--mute);float:right;margin-left:8px}
+.seg{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}
+.seg>span{font-size:13px;color:var(--mute);width:4.5em}
+.seg label{display:flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;border:1.5px solid var(--line);border-radius:10px;font-size:15px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.chip{min-height:36px;padding:0 12px;border-radius:18px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-weight:700;font-family:inherit;font-size:14px}
+.chip.on{color:#fff}
+.ph{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.ph .t{font-size:19px}.ph .r{font-size:13px;color:var(--gold)}.ph button{grid-row:1/4;grid-column:2}.ph>div{grid-column:1}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:12px}
+.panel label.f{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
+h2{font-size:16px;margin:18px 0 8px}
+[hidden]{display:none!important}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--red);margin-right:6px;animation:p 1s infinite}
+@keyframes p{50%{opacity:.25}}
+/* ===== WOW night theme (standalone) ===== */
+:root,:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark;--bg:#0a0b1a;--card:rgba(255,255,255,.06);--ink:#f6efe2;--mute:#a9a3b8;--line:rgba(255,255,255,.12);--gold:#f2c46d;--red:#ff7a8a;--soft:rgba(242,196,109,.12)}
+body{background:radial-gradient(700px 420px at 15% -80px,rgba(242,196,109,.28),transparent 70%),radial-gradient(600px 500px at 110% 10%,rgba(168,85,247,.30),transparent 70%),radial-gradient(500px 500px at -10% 90%,rgba(255,122,138,.18),transparent 70%),#0a0b1a;background-attachment:fixed;color:var(--ink)}
+.wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+h1{font-size:18px;font-weight:900;background:linear-gradient(90deg,#fff3d6,#f2c46d 50%,#ff9aa8);-webkit-background-clip:text;background-clip:text;color:transparent}
+h1 .btn{-webkit-text-fill-color:var(--ink)}
+.tabs{position:fixed;left:0;right:0;bottom:0;top:auto;margin:0;border-radius:0;background:rgba(14,14,32,.82);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid rgba(255,255,255,.1);padding:6px max(4vw,10px) calc(6px + env(safe-area-inset-bottom));z-index:20}
+.tabs button{min-height:52px;border-radius:14px;color:#a9a3b8}
+.tabs button[aria-selected=true]{background:linear-gradient(135deg,rgba(242,196,109,.25),rgba(255,122,138,.2));color:#fff;box-shadow:none}
+textarea,input[type=text],input[type=password],input.yr{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);color:var(--ink)}
+textarea::placeholder{color:#8f89a3}
+.btn{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);color:var(--ink)}
+.btn.go{background:linear-gradient(135deg,#f2c46d,#e7a948);border:0;color:#2a1a05}
+#listenBtn{display:block;width:150px;height:150px;min-height:0;margin:14px auto 18px;border-radius:50%;border:0;font-size:17px;font-weight:800;color:#1a1020;background:conic-gradient(from 210deg,#f2c46d,#ff9aa8,#c084fc,#f2c46d);box-shadow:0 0 0 6px rgba(255,255,255,.06),0 18px 50px rgba(242,196,109,.35),inset 0 2px 12px rgba(255,255,255,.6)}
+body.live #listenBtn{color:#06231d;background:conic-gradient(from 0deg,#5eead4,#a7f3d0,#38bdf8,#5eead4);animation:ring2 2s infinite}
+@keyframes ring2{0%{box-shadow:0 0 0 0 rgba(94,234,212,.55),0 18px 50px rgba(56,189,248,.35)}70%{box-shadow:0 0 0 30px rgba(94,234,212,0),0 18px 50px rgba(56,189,248,.35)}100%{box-shadow:0 0 0 0 rgba(94,234,212,0),0 18px 50px rgba(56,189,248,.35)}}
+@media(prefers-reduced-motion:reduce){body.live #listenBtn{animation:none}}
+.feed{display:flex;flex-direction:column;gap:12px}
+.item{position:relative;border:0;border-radius:20px;padding:14px 16px 11px;max-width:94%;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.item.her{align-self:flex-start;background:linear-gradient(160deg,rgba(242,196,109,.2),rgba(242,196,109,.05));border-top-left-radius:6px}
+.item.me{align-self:flex-end;background:linear-gradient(160deg,rgba(255,122,138,.3),rgba(168,85,247,.18));border-top-right-radius:6px}
+.item.fine{align-self:stretch;max-width:100%;background:rgba(255,255,255,.06);border:1px solid rgba(242,196,109,.6)}
+.item .zh{font-size:23px;color:#fffaf0}
+.item.me .zh{font-size:24px}
+.item .th{font-size:14px;color:#c9c2d6}
+.who{background:transparent!important;color:var(--gold);font-size:11px;padding:0;margin-bottom:4px}
+.item.me .who{color:var(--red)}
+.note{background:rgba(242,196,109,.14);color:#fbe7bf;border-radius:10px;font-size:15px}
+.item .btn.sm{background:rgba(255,255,255,.07)}
+.seg label{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.14)}
+.ph{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08)}
+.panel{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1)}
+.chip{background:rgba(255,255,255,.07);border:2px solid rgba(255,255,255,.14);color:var(--ink)}
+input,select{color-scheme:dark}
+
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>实时翻译 <button class="btn sm" id="setBtn">⚙️ 设置</button></h1>
+
+<div class="panel" id="setPanel" hidden>
+  <b>设置（只保存在这台手机上）</b>
+  <label class="f" for="kClaude">Claude API Key（必填，负责翻译）</label>
+  <input type="password" id="kClaude" placeholder="sk-ant-..." autocomplete="off">
+  <label class="f" for="kSoniox">Soniox API Key（选填，填了才能用 Soniox 听）</label>
+  <input type="password" id="kSoniox" placeholder="Soniox key" autocomplete="off">
+  <div class="seg"><span>听的方式</span>
+    <label><input type="radio" name="eng" value="apple" checked> 免费识别</label>
+    <label><input type="radio" name="eng" value="soniox"> Soniox（更准）</label>
+  </div>
+  <div class="row"><button class="btn go" id="saveSet">保存</button><button class="btn" id="testSet">测试翻译</button></div>
+  <div class="status" id="setStatus"></div>
+</div>
+
+<div class="tabs" role="tablist">
+  <button id="tL" aria-selected="true">👂 听她们说</button>
+  <button id="tR" aria-selected="false">💬 我要回复</button>
+  <button id="tP" aria-selected="false">⭐ 常用语</button>
+</div>
+
+<section id="pL">
+  <button class="btn red big-btn" id="listenBtn">🎤 开始听</button>
+  <div class="status" id="lStatus">把手机底部（麦克风）朝向她们，离说话的人越近越准。</div>
+  <div class="row"><select class="btn" id="langSel" aria-label="对方语言" style="flex:1;min-width:0"><option value="th">🇹🇭 泰语</option><option value="en">🇬🇧 英语</option><option value="ru">🇷🇺 俄语</option><option value="ky">🇰🇬 吉尔吉斯语</option><option value="kk">🇰🇿 哈萨克语</option><option value="uz">🇺🇿 乌兹别克语</option><option value="lo">🇱🇦 老挝语</option><option value="vi">🇻🇳 越南语</option><option value="km">🇰🇭 高棉语</option><option value="my">🇲🇲 缅甸语</option><option value="ko">🇰🇷 韩语</option><option value="ja">🇯🇵 日语</option><option value="id">🇮🇩 印尼语</option><option value="ms">🇲🇾 马来语</option><option value="hi">🇮🇳 印地语</option><option value="ar">🇸🇦 阿拉伯语</option><option value="tr">🇹🇷 土耳其语</option><option value="es">🇪🇸 西班牙语</option><option value="fr">🇫🇷 法语</option><option value="de">🇩🇪 德语</option><option value="pt">🇵🇹 葡萄牙语</option></select><button class="btn" id="langBtn">🎙 现在听：对方</button><button class="btn" id="outBtn">👂 翻给我：中文</button></div>
+  <div class="chips" id="chips" hidden></div>
+  <div class="live"><div class="lbl">正在听到：</div><div id="liveTxt"></div></div>
+  <div class="row">
+    <button class="btn" id="pasteGo">粘贴泰文翻译</button>
+    <button class="btn" id="fineNow">📝 立即整理</button>
+    <button class="btn" id="feedClear">清空记录</button>
+  </div>
+  <textarea id="pasteIn" placeholder="也可以把泰文粘贴到这里，再点“粘贴泰文翻译”" hidden></textarea>
+  <div class="feed" id="feed"></div>
+</section>
+
+<section id="pR" hidden>
+  <div class="seg"><span>对谁说</span>
+    <label><input type="radio" name="to" value="wife" checked> 老婆</label>
+    <label><input type="radio" name="to" value="friends"> 她的朋友们</label>
+  </div>
+  <div class="seg" id="selfRow"><span>我自称</span>
+    <label><input type="radio" name="me" value="เค้า" checked> เค้า</label>
+    <label><input type="radio" name="me" value="พี่"> พี่（哥哥）</label>
+  </div>
+  <textarea id="zhIn" placeholder="用中文写你想说的话…"></textarea>
+  <div class="row"><button class="btn red" id="zhGo">翻译成对方语言</button><button class="btn" id="zhClear">清空</button></div>
+  <div class="feed" id="rFeed"></div>
+</section>
+
+<section id="pP" hidden>
+  <p class="status">点“复制”直接发送；金色是读音。</p>
+  <div class="feed" id="phrases"></div>
+  <h2>佛历 ⇄ 公历</h2>
+  <input class="yr" id="yrIn" inputmode="numeric" placeholder="输入年份，如 2532">
+  <div class="status" id="yrOut">泰国年份减 543 = 公历</div>
+</section>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const now=()=>new Date().toTimeString().slice(0,5);
+const COLORS=['#c9952b','#2f7d6d','#b3261e','#3d5a98','#8a4fa0','#6b6b6b'];
+
+/* ---------- settings ---------- */
+const cfg=store.get('cfg',{claude:'',soniox:'',eng:'apple'});
+$('kClaude').value=cfg.claude;$('kSoniox').value=cfg.soniox;
+document.querySelectorAll('input[name=eng]').forEach(r=>r.checked=r.value===cfg.eng);
+$('setBtn').onclick=()=>{$('setPanel').hidden=!$('setPanel').hidden};
+$('saveSet').onclick=()=>{
+  cfg.claude=$('kClaude').value.trim();cfg.soniox=$('kSoniox').value.trim();
+  cfg.eng=document.querySelector('input[name=eng]:checked').value;
+  if(cfg.eng==='soniox'&&!cfg.soniox){$('setStatus').textContent='用 Soniox 需要先填 Soniox Key';return}
+  store.set('cfg',cfg);$('setStatus').textContent='已保存 ✓';setTimeout(()=>{$('setPanel').hidden=true},700);
+};
+$('testSet').onclick=async()=>{
+  const kv=$('kClaude').value.trim();if(kv)cfg.claude=kv;$('setStatus').textContent='测试中…';
+  try{const t=await claude(MODEL_FAST,'只回复：成功','测试',20);$('setStatus').textContent='✅ 翻译可以用：'+t}
+  catch(e){$('setStatus').textContent='❌ '+e.message}
+};
+if(!cfg.claude)$('setPanel').hidden=false;
+
+/* ---------- Claude API ---------- */
+const MODEL_FAST='claude-haiku-5-5', MODEL_GOOD='claude-sonnet-5-5';
+async function claude(model,system,user,max,retry){
+  if(!cfg.claude)throw new Error('请先在 ⚙️ 设置 里填 Claude API Key');
+  const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':cfg.claude,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+    body:JSON.stringify({model,max_tokens:Math.max(max||600,4000),system,messages:[{role:'user',content:user}]})});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error((j.error&&j.error.message)||('HTTP '+r.status));
+  const out=(j.content||[]).map(c=>c.text||'').join('').trim();
+  if(!out&&!retry)return claude(model,system,user,max,1);
+  if(!out)throw new Error('没有返回内容（'+(j.stop_reason||'')+'），请再试一次');
+  return out;
+}
+const split=t=>{const i=t.indexOf('💡');return [(i<0?t:t.slice(0,i)).trim(),i<0?'':t.slice(i+2).trim()]};
+function parseJSON(t){const a=t.indexOf('{'),b=t.lastIndexOf('}');try{return JSON.parse(t.slice(a,b+1))}catch(e){return null}}
+
+const thSys=()=>'你是精通世界各国语言的口译员，帮人实时听懂对方说话。下面是语音识别出的一段话，可能是任意一种语言（中文、泰语、英语、俄语、老挝语、越南语、韩语、阿拉伯语等），也可能有错字、断句不全。请自动判断是哪种语言，翻译成自然口语的'+OUT[outLang]+'，忠实原意和语气。输出：第一行直接写'+OUT[outLang]+'翻译，不加前缀；第二行以"💡"开头先注明识别出的语言，若有俚语、反话、文化含义再简短补充（都用'+OUT[outLang]+'写）。不要输出其他内容。';
+const fineSys=()=>'你是精通世界各国语言的口译员。下面是语音识别在一段时间内连续听到的对话（可能是任意语言，识别有错字、可能重复），已逐段粗翻。请自动识别语言，重新理解整段，纠正识别错误，整理成准确通顺的'+OUT[outLang]+'，必要时区分说话人。最后一行以"💡"开头用一句话总结在聊什么、气氛如何，并注明对方说的是哪种语言（都用'+OUT[outLang]+'写）。只输出'+OUT[outLang]+'。';
+const deepSys=()=>'你是精通世界各国语言及其文化的翻译和沟通顾问。听到下面这段话（请自动识别是哪种语言），帮人深入理解并建议怎么回。先纠正可能的识别错字。meaning/tone/culture/reply_zh 都用'+OUT[outLang]+'写。只输出 JSON：{"meaning":"准确意思","tone":"语气情绪（并注明识别出的语言）","culture":"文化含义或潜台词，没有则空","reply_zh":"建议回复","reply_th":"这句回复用对方语言写"}';
+
+const LANGS={th:{n:'泰语',tts:'th-TH'},en:{n:'英语',tts:'en-US'},ru:{n:'俄语',tts:'ru-RU'},ky:{n:'吉尔吉斯语',tts:'ky-KG'},kk:{n:'哈萨克语',tts:'kk-KZ'},uz:{n:'乌兹别克语',tts:'uz-UZ'},lo:{n:'老挝语',tts:'lo-LA'},vi:{n:'越南语',tts:'vi-VN'},km:{n:'高棉语',tts:'km-KH'},my:{n:'缅甸语',tts:'my-MM'},ko:{n:'韩语',tts:'ko-KR'},ja:{n:'日语',tts:'ja-JP'},id:{n:'印尼语',tts:'id-ID'},ms:{n:'马来语',tts:'ms-MY'},hi:{n:'印地语',tts:'hi-IN'},ar:{n:'阿拉伯语',tts:'ar-SA'},tr:{n:'土耳其语',tts:'tr-TR'},es:{n:'西班牙语',tts:'es-ES'},fr:{n:'法语',tts:'fr-FR'},de:{n:'德语',tts:'de-DE'},pt:{n:'葡萄牙语',tts:'pt-PT'}};
+let tgt=store.get('tgt','th');if(!LANGS[tgt])tgt='th';const LN=()=>LANGS[tgt].n;
+const OUT={zh:'中文',th:'泰语'};let outLang=store.get('out','zh');if(!OUT[outLang])outLang='zh';const outTts=()=>outLang==='th'?'th-TH':'zh-CN';
+/* ---------- tabs ---------- */
+const TABS={L:['tL','pL'],R:['tR','pR'],P:['tP','pP']};
+function tab(w){for(const k in TABS){$(TABS[k][0]).setAttribute('aria-selected',k===w);$(TABS[k][1]).hidden=k!==w}}
+$('tL').onclick=()=>tab('L');$('tR').onclick=()=>tab('R');$('tP').onclick=()=>tab('P');
+
+function copyBtn(get,label){const b=el('button','btn sm',label||'复制');b.onclick=()=>{navigator.clipboard.writeText(get()).then(()=>{b.textContent='已复制 ✓';setTimeout(()=>b.textContent=label||'复制',1500)},()=>{b.textContent='请长按复制'})};return b}
+
+/* ---------- feed ---------- */
+let feedData=store.get('feed',[]);
+const ctx=[], fineBuf=[];let lastFine=Date.now(), fining=false;
+function card(rec){
+  const c=el('div','item'+(rec.fine?' fine':rec.me?' me':' her'));
+  c.append(el('span','time',rec.time));
+  if(!rec.fine)c.append(el('span','who',rec.me?'🗣 我说 → '+LN():'👂 对方说 → '+OUT[outLang]));
+  if(rec.fine)c.append(el('span','tag','📝 整理版（更准确）'));
+  if(rec.spk){const s=el('span','spk','说话人'+rec.spk);s.style.background=COLORS[(+rec.spk-1)%COLORS.length]||'#666';c.append(s)}
+  const zh=el('div','zh',rec.zh||'翻译中…');
+  const note=el('div','note');note.hidden=!rec.note;note.textContent=rec.note?'💡 '+rec.note:'';
+  const deep=el('div','deep');deep.hidden=true;
+  const row=el('div','row');
+  if(rec.me)row.append(copyBtn(()=>zh.textContent,'复制'));
+  else{if(!rec.fine){const d=el('button','btn sm','🔍 深入解读');d.onclick=()=>deepRead(rec.th,deep,d);row.append(d)}row.append(copyBtn(()=>rec.th,'复制原文'))}
+  c.append(el('div','th',rec.th),zh,note,deep,row);
+  return {c,zh,note};
+}
+const saveFeed=()=>store.set('feed',feedData.slice(0,60));
+const API='https://thai-translator-api.changs0899.workers.dev';
+const devName=()=>{const u=navigator.userAgent;return /iPhone/.test(u)?'iPhone':/iPad/.test(u)?'iPad':/Android/.test(u)?'Android':/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'其他'};
+const post=(p,b)=>fetch(API+p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b),keepalive:true}).catch(()=>{});
+const hist=r=>post('/hist',{device:devName(),th:r.th,zh:r.zh,note:r.note,me:!!r.me,fine:!!r.fine});
+post('/log',{device:devName()});
+for(const r of feedData.slice().reverse())$('feed').prepend(card(r).c);
+
+let busy=0;const queue=[];
+function enqueue(th,spk){if(th.replace(/\s/g,'').length<2)return;queue.push([th,spk]);pump()}
+async function pump(){
+  if(busy>=3||!queue.length)return;busy++;
+  const [th,spk]=queue.shift();
+  try{await translate(th,spk)}finally{busy--;pump()}
+}
+const isZh=t=>{const c=(t.match(/[\u4e00-\u9fff]/g)||[]).length,o=(t.match(/[a-zA-Z\u0400-\u04ff\u0e00-\u0eff\u0600-\u06ff\u3040-\u30ff\uac00-\ud7af\u0900-\u097f\u1000-\u109f\u1780-\u17ff]/g)||[]).length;return c>0&&c>=o};
+const isTh=t=>{const th=(t.match(/[\u0e00-\u0e7f]/g)||[]).length,o=(t.match(/[a-zA-Z\u4e00-\u9fff\u0400-\u04ff\u3040-\u30ff\uac00-\ud7af]/g)||[]).length;return th>0&&th>=o};
+const isOut=t=>outLang==='th'?isTh(t):isZh(t);
+const meSys=()=>(outLang==='zh'&&tgt==='th')?'你是精通中泰文化的翻译。一位中国丈夫正当面对他的泰国老婆说话，下面是语音识别出的他的中文（可能有错字，先理解真正意思）。翻成老婆一听就懂的地道口语泰语：自称"ME"，称她"ที่รัก"，亲密自然，多用 นะ、จ้ะ，不用"คุณ"。输出：第一行只写泰语；第二行"读音："加简单罗马音；直译可能让她误会时另起一行"💡"加中文提醒。不要输出其他。':'你是精通'+OUT[outLang]+'和'+LN()+'的翻译。一位说'+OUT[outLang]+'的人正当面跟对方说话，下面是语音识别出的他的'+OUT[outLang]+'（可能有错字，先理解真正意思）。翻成对方一听就懂的地道口语'+LN()+'，语气自然礼貌。输出：第一行只写'+LN()+'译文；第二行"读音："加'+OUT[outLang]+'谐音或简单读音；可能引起误会时另起一行"💡"加'+OUT[outLang]+'提醒。不要输出其他。';
+async function translateMe(t){
+  const rec={time:now(),th:t,zh:'',note:'',me:true};const v=card(rec);$('feed').prepend(v.c);
+  try{
+    const me=(document.querySelector('input[name=me]:checked')||{}).value||'เค้า';
+    const out=await claude(MODEL_FAST,meSys().replace('ME',me),'他说的中文：\n'+t,400);
+    const [z,n]=split(out);const ls=z.split('\n');rec.zh=ls[0];rec.note=[ls.slice(1).join(' '),n].filter(Boolean).join(' · ');
+    v.zh.textContent=rec.zh;if(rec.note){v.note.textContent=rec.note;v.note.hidden=false}
+    ctx.push('丈夫说：'+t);while(ctx.length>5)ctx.shift();fineBuf.push('（丈夫说中文：'+t+'）');feedData.unshift(rec);saveFeed();hist(rec);
+  }catch(e){v.zh.textContent='（翻译失败：'+e.message+'）'}
+}
+async function translate(th,spk){
+  if(isOut(th))return translateMe(th);
+  const rec={time:now(),th,spk:spk||'',zh:'',note:''};
+  const v=card(rec);$('feed').prepend(v.c);
+  const context=ctx.length?'\n\n（前面刚说过的话，仅供理解上下文，不要翻译）\n'+ctx.join('\n'):'';
+  try{
+    const [z,n]=split(await claude(MODEL_FAST,thSys(),'要翻译的原文：\n'+th+context,400));
+    rec.zh=z||'（没有结果）';rec.note=n;v.zh.textContent=rec.zh;if(n){v.note.textContent='💡 '+n;v.note.hidden=false}
+    ctx.push((spk?'说话人'+spk+'：':'')+th+' = '+rec.zh);while(ctx.length>5)ctx.shift();
+    fineBuf.push((spk?'说话人'+spk+'：':'')+th);
+    feedData.unshift(rec);saveFeed();hist(rec);
+  }catch(e){v.zh.textContent='（翻译失败：'+e.message+'）'}
+}
+async function fine(){
+  if(fining||!fineBuf.length)return;fining=true;lastFine=Date.now();
+  const th=fineBuf.splice(0).join('\n');
+  const rec={time:now(),th,zh:'',note:'',fine:true};const v=card(rec);$('feed').prepend(v.c);
+  try{
+    const [z,n]=split(await claude(MODEL_GOOD,fineSys(),'原文：\n'+th,1200));
+    rec.zh=z;rec.note=n;v.zh.textContent=z;if(n){v.note.textContent='💡 '+n;v.note.hidden=false}
+    feedData.unshift(rec);saveFeed();hist(rec);
+  }catch(e){v.zh.textContent='（整理失败：'+e.message+'）'}
+  fining=false;
+}
+async function deepRead(th,box,btn){
+  btn.disabled=true;box.hidden=false;box.textContent='分析中…';
+  try{
+    const raw=await claude(MODEL_GOOD,deepSys(),'原文：\n'+th,800);const r=parseJSON(raw)||{meaning:raw};
+    box.textContent='';
+    const add=(t,x)=>{if(x)box.append(el('b',null,t),el('div',null,x))};
+    add('意思',r.meaning);add('语气',r.tone);add('文化 / 潜台词',r.culture);add('建议回复',r.reply_zh);
+    if(r.reply_th){box.append(el('div','bigth',r.reply_th));const rw=el('div','row');rw.append(copyBtn(()=>r.reply_th,'复制泰语回复'));box.append(rw)}
+  }catch(e){box.textContent='（'+e.message+'）'}
+  btn.disabled=false;
+}
+$('fineNow').onclick=fine;
+$('feedClear').onclick=()=>{$('feed').textContent='';feedData=[];saveFeed();ctx.length=0;fineBuf.length=0};
+$('pasteGo').onclick=()=>{const p=$('pasteIn');if(p.hidden){p.hidden=false;p.focus();return}const t=p.value.trim();if(t){enqueue(t,'');p.value=''}};
+
+/* ---------- speaker filter ---------- */
+const speakers={};
+function seeSpeaker(s){
+  if(!s||s in speakers)return;speakers[s]=true;$('chips').hidden=false;
+  const b=el('button','chip on','说话人'+s);const col=COLORS[(+s-1)%COLORS.length]||'#666';
+  const paint=()=>{b.classList.toggle('on',speakers[s]);b.style.background=speakers[s]?col:'';b.style.borderColor=col};
+  b.onclick=()=>{speakers[s]=!speakers[s];paint()};paint();$('chips').append(b);
+  if(Object.keys(speakers).length===1)$('chips').prepend(el('span','status','只翻译选中的人（点一下切换）：'));
+}
+const wanted=s=>!s||speakers[s]!==false;
+
+/* ---------- segment builder ---------- */
+let segText='', segSpk='', segStart=0, lastHeard=0;
+function addFinal(text,spk){
+  if(spk&&segSpk&&spk!==segSpk&&segText.trim())commit();
+  if(!segText)segStart=Date.now();
+  if(spk){segSpk=spk;seeSpeaker(spk)}
+  segText+=text;lastHeard=Date.now();
+}
+function commit(){
+  const t=segText.trim(),s=segSpk;segText='';segStart=0;
+  if(t&&wanted(s))enqueue(t,s);
+}
+setInterval(()=>{
+  const n=Date.now();
+  if(segText.trim()&&(n-lastHeard>1200||(n-segStart>4000&&segText.length>12)))commit();
+  if(listening&&n-lastFine>30000&&fineBuf.join('').length>80)fine();
+  if(listening&&lastHeard&&n-lastHeard>600000){stopFn&&stopFn();commit();setListening(false,'⏸ 10 分钟没听到声音，已自动停止（省钱）。要继续就点开始听')}
+},500);
+
+/* ---------- wake lock ---------- */
+let wake=null;
+async function keepAwake(){try{if('wakeLock' in navigator&&!wake){wake=await navigator.wakeLock.request('screen');wake.onrelease=()=>{wake=null}}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&listening)keepAwake()});
+
+/* ---------- listening engines ---------- */
+let listening=false, stopFn=null;
+function setListening(on,msg){
+  listening=on;document.body.classList.toggle('live',on);$('listenBtn').textContent=on?'■ 停止听':'🎤 开始听';$('listenBtn').classList.toggle('go',on);$('listenBtn').classList.toggle('red',!on);
+  if(msg)$('lStatus').textContent=msg;
+}
+$('listenBtn').onclick=async()=>{
+  if(listening){stopFn&&stopFn();commit();setListening(false,'已停止');return}
+  if(!cfg.claude){$('setPanel').hidden=false;$('setStatus').textContent='请先填 Claude API Key';return}
+  keepAwake();lastFine=Date.now();lastHeard=Date.now();
+  try{stopFn=cfg.eng==='soniox'?await startSoniox():startApple()}
+  catch(e){setListening(false,'❌ '+e.message)}
+};
+
+let listenMe=false;
+const curTts=()=>listenMe?outTts():LANGS[tgt].tts;
+const paintLang=()=>{$('langBtn').textContent=listenMe?'🗣 现在听：我（'+OUT[outLang]+'）· 点我切换':'🎙 现在听：对方（'+LN()+'）· 点我切换'};paintLang();
+const paintOut=()=>{$('outBtn').textContent='👂 翻给我：'+OUT[outLang]};paintOut();
+$('outBtn').onclick=()=>{outLang=outLang==='zh'?'th':'zh';store.set('out',outLang);paintOut();paintLang();$('lStatus').textContent='对方说任何语言都自动翻成'+OUT[outLang]+'（我老婆用就切到泰文）'};
+$('langBtn').onclick=()=>{listenMe=!listenMe;paintLang();if(listening&&cfg.eng!=='soniox'){commit();stopFn&&stopFn();try{stopFn=startApple()}catch(e){setListening(false,'❌ '+e.message)}}};
+$('langSel').value=tgt;$('langSel').onchange=e=>{tgt=e.target.value;store.set('tgt',tgt);paintLang();ctx.length=0;$('lStatus').textContent='对方说任何语言都自动翻成'+OUT[outLang]};
+function startApple(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR)throw new Error('这个浏览器不支持苹果语音识别，请用 Safari 打开，或在设置里改用 Soniox');
+  let stopped=false,netFail=0;const rec=new SR();
+  rec.lang=curTts();rec.continuous=true;rec.interimResults=true;
+  rec.onresult=e=>{
+    let interim='';
+    for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)addFinal(r[0].transcript+' ','');else interim+=r[0].transcript}
+    $('liveTxt').textContent=(segText+interim).slice(-160);lastHeard=Date.now();
+  };
+  const ios=/iPhone|iPad/.test(navigator.userAgent);
+  rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){stopped=true;setListening(false,ios?'❌ 没有麦克风权限：设置→Safari→麦克风 选允许，并打开 设置→Siri 与听写':'❌ 没有麦克风权限：点地址栏最左边的图标，把麦克风改成允许，再刷新')}else if(e.error==='network'&&++netFail<6){$('lStatus').textContent='⚠️ 网络不稳，重新连接中…('+netFail+')'}else if(e.error==='network'){stopped=true;setListening(false,'❌ 免费语音识别连不上，请在 ⚙️ 设置 里改用 Soniox')}else if(e.error!=='no-speech'&&e.error!=='aborted'){$('lStatus').textContent='⚠️ 识别出错：'+e.error}};
+  rec.onend=()=>{if(!stopped){try{rec.start()}catch(e){}}};
+  rec.start();setListening(true,'🎤 正在听…停顿一下就会翻译');let got=0,t0=Date.now();rec.addEventListener('result',()=>got++);const wd=setInterval(()=>{if(stopped){clearInterval(wd);return}if(!got&&Date.now()-t0>30000){$('lStatus').textContent='⚠️ 30 秒没识别出文字：这台设备的免费识别可能用不了，建议在 ⚙️ 设置 里改用 Soniox';clearInterval(wd)}},3000);
+  return ()=>{stopped=true;try{rec.stop()}catch(e){}};
+}
+
+let sxLast=0;
+setInterval(async()=>{if(listening&&cfg.eng==='soniox'&&sxLast&&Date.now()-sxLast>15000){sxLast=0;$('lStatus').textContent='⚠️ 连接卡住了，自动重新连接…';try{stopFn&&stopFn();stopFn=await startSoniox()}catch(e){setListening(false,'❌ '+e.message)}}},3000);
+async function startSoniox(){
+  if(!cfg.soniox)throw new Error('请先在设置里填 Soniox Key');
+  const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}});
+  const ac=new (window.AudioContext||window.webkitAudioContext)();await ac.resume();
+  const src=ac.createMediaStreamSource(stream);const proc=ac.createScriptProcessor(4096,1,1);
+  const ws=new WebSocket('wss://stt-rt.soniox.com/transcribe-websocket',['soniox-api-key',cfg.soniox]);
+  ws.binaryType='arraybuffer';let open=false,stopped=false;sxLast=Date.now();
+  ws.onopen=()=>{open=true;ws.send(JSON.stringify({model:'stt-rt-v6',audio_format:'pcm_s16le',sample_rate:16000,num_channels:1,language_hints:[...new Set(['zh',tgt])],enable_speaker_diarization:true,enable_endpoint_detection:true}));setListening(true,'🎧 Soniox 识别中…')};
+  ws.onmessage=ev=>{
+    sxLast=Date.now();let m;try{m=JSON.parse(ev.data)}catch(e){return}
+    if(m.error_code||m.error_message){setListening(false,'❌ Soniox 出错：'+(m.error_message||m.error_code));cleanup();return}
+    let interim='';
+    for(const t of m.tokens||[]){
+      if(t.translation_status==='translation')continue;
+      if(t.text==='<end>'){if(t.is_final)commit();continue}
+      if(t.is_final)addFinal(t.text,t.speaker||'');else interim+=t.text;
+    }
+    $('liveTxt').textContent=(segText+interim).slice(-160);if(interim)lastHeard=Date.now();
+    if(m.finished)cleanup();
+  };
+  ws.onclose=()=>{if(!stopped){setListening(false,'连接断开了，点“开始听”重新连接')}cleanup()};
+  const ratio=ac.sampleRate/16000;
+  proc.onaudioprocess=e=>{
+    if(!open||ws.readyState!==1)return;
+    const inp=e.inputBuffer.getChannelData(0);const len=Math.floor(inp.length/ratio);const out=new Int16Array(len);
+    for(let i=0;i<len;i++){const s=Math.max(-1,Math.min(1,inp[Math.floor(i*ratio)]));out[i]=s<0?s*0x8000:s*0x7fff}
+    ws.send(out.buffer);
+  };
+  src.connect(proc);proc.connect(ac.destination);
+  function cleanup(){try{proc.disconnect();src.disconnect()}catch(e){}stream.getTracks().forEach(t=>t.stop());ac.close().catch(()=>{})}
+  return ()=>{stopped=true;try{if(ws.readyState===1)ws.send('')}catch(e){}setTimeout(()=>{try{ws.close()}catch(e){}},1500);cleanup()};
+}
+
+/* ---------- reply ---------- */
+function styleFor(to,me){if(tgt!=='th')return '说话对象：对方。语气自然、礼貌、符合当地文化。';return to==='wife'
+  ?`说话对象：他的泰国老婆。丈夫对老婆亲密自然的口吻：自称"${me}"，称她"ที่รัก"，多用 นะ、จ้ะ、จ๊ะ；表达认真、承诺、道歉时句尾可用"ครับ"。不要用生硬书面语和"คุณ"。`
+  :`说话对象：他老婆的泰国朋友们。礼貌随和：自称"ผม"，句尾"ครับ"，称年长女性"พี่"，提到老婆说"แฟนผม"。`}
+const zhSys=()=>`你是精通中文和${LN()}及其文化的翻译，帮一位中国人把中文翻成地道口语${LN()}。他打字常有错别字或同音字（如"每天"其实是"没有"），先理解他真正想说的。意思准确完整不删减，符合当地文化。只输出 JSON：{"understood":"有错字或歧义时写我理解你的意思是：…，否则空","th":"${LN()}译文","say":"中文谐音或简单读音","back":"直译回中文","note":"可能引起误会时写一句提醒和更好说法（40字内），否则空"}`;
+function syncSelf(){$('selfRow').hidden=document.querySelector('input[name=to]:checked').value!=='wife'}
+document.querySelectorAll('input[name=to]').forEach(r=>r.onchange=syncSelf);
+const savedMe=store.get('me','เค้า');document.querySelectorAll('input[name=me]').forEach(r=>{r.checked=r.value===savedMe;r.onchange=()=>store.set('me',r.value)});syncSelf();
+$('zhGo').onclick=async()=>{
+  const text=$('zhIn').value.trim();if(!text)return;
+  const to=document.querySelector('input[name=to]:checked').value,me=document.querySelector('input[name=me]:checked').value;
+  const c=el('div','item');const big=el('div','bigth','翻译中…');
+  c.append(el('span','time',now()),el('div','th',(to==='wife'?'对老婆：':'对朋友们：')+text),big);$('rFeed').prepend(c);
+  $('zhGo').disabled=true;$('zhIn').value='';
+  try{
+    const raw=await claude(MODEL_GOOD,zhSys()+'\n'+styleFor(to,me),'他想说的中文：\n'+text,800);const r=parseJSON(raw)||{th:raw};
+    big.textContent=r.th||'（没有结果）';
+    if(r.say)big.after(el('div','say','读音：'+r.say));
+    if(r.understood)c.append(el('div','note','🤔 '+r.understood));
+    if(r.back)c.append(el('div','back','回译：'+r.back));
+    if(r.note)c.append(el('div','note','⚠️ '+r.note));
+    const row=el('div','row');row.append(copyBtn(()=>big.textContent,'复制'));c.append(row);
+  }catch(e){big.textContent='（'+e.message+'）';$('zhIn').value=text}
+  $('zhGo').disabled=false;
+};
+$('zhClear').onclick=()=>{$('zhIn').value=''};
+
+/* ---------- phrases ---------- */
+const PH=[['我爱你','รักที่รักนะ','rák thîi rák ná'],['我想你','คิดถึงนะ','khít thǔeng ná'],['你真漂亮','ที่รักสวยมาก','thîi rák sǔai mâak'],['晚安，做个好梦','ฝันดีนะ','fǎn dii ná'],['吃饭了吗？','กินข้าวหรือยัง','kin khâao rǔe yang'],['我喝醉了','เค้าเมาแล้ว','kháo mao láew'],['哥哥先去洗澡','พี่ไปอาบน้ำก่อนนะ','phîi pai àap náam kòn ná'],['等我一下','รอแป๊บนึงนะ','rɔɔ bpɛ́p nueng ná'],['能再说一遍吗？','พูดอีกทีได้ไหมครับ','phûut ìik thii dâi mǎi khráp'],['对不起','ขอโทษนะ','khǎw thôot ná'],['没关系','ไม่เป็นไร','mâi pen rai'],['（对朋友）多吃点，别客气','ทานเยอะๆ นะครับ ไม่ต้องเกรงใจ','thaan yóe yóe ná khráp, mâi tông kreng jai'],['（对朋友）谢谢照顾我老婆','ขอบคุณที่ดูแลแฟนผมนะครับ','khàwp khun thîi duu lɛɛ fɛɛn phǒm ná khráp'],['干杯！','ชนแก้ว','chon kɛ̂ɛw'],['很好吃','อร่อยมาก','à-ròi mâak'],['谢谢','ขอบคุณครับ','khàwp khun khráp'],['多少钱？','เท่าไหร่ครับ','thâo rài khráp']];
+$('phrases').append(...PH.map(([z,t,r])=>{const d=el('div','ph');d.append(el('div','z',z),el('div','t',t),el('div','r',r),copyBtn(()=>t));return d}));
+$('yrIn').addEventListener('input',()=>{const n=parseInt($('yrIn').value,10);$('yrOut').textContent=!n?'泰国年份减 543 = 公历':n>2400?'佛历 '+n+' = 公历 '+(n-543):'公历 '+n+' = 佛历 '+(n+543)});
+}
+</script>
+</body>
+</html>
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="泰中翻译">
 <meta name="theme-color" content="#c9952b">
 <title>泰中翻译</title>
