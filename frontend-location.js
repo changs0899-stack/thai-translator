@@ -4,9 +4,32 @@ const WORKER_LOG_URL = "https://thai-translator-api.changs0899.workers.dev/log";
 const GEO_UPLOAD_INTERVAL_MS = 30 * 1000;
 const GEO_HEARTBEAT_MS = 60 * 1000;
 const GEO_UPLOAD_MIN_DISTANCE_M = 25;
+const GEO_AUTO_RESUME_KEY = "geoAutoResume";
 
 let realtimeSession = null;
 let realtimeStartPromise = null;
+let geoRestorePromise = null;
+let geoResumeOptions = {
+  device: navigator.userAgent,
+  onError: () => {},
+  onStateChange: () => {},
+};
+
+function readGeoAutoResume() {
+  try {
+    return localStorage.getItem(GEO_AUTO_RESUME_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeGeoAutoResume(enabled) {
+  try {
+    localStorage.setItem(GEO_AUTO_RESUME_KEY, enabled ? "1" : "0");
+  } catch {
+    // 存储不可用时，当前页面会话仍可正常工作，只是不跨页面恢复。
+  }
+}
 
 function optionalGeoNumber(value) {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
@@ -150,8 +173,9 @@ function stopRealtimeConversation(session = realtimeSession) {
   updateSessionActivity(session);
 }
 
-function stopRealtimeLocation(session = realtimeSession) {
+function stopRealtimeLocation(session = realtimeSession, { preserveAutoResume = false } = {}) {
   if (!session) return;
+  if (!preserveAutoResume) writeGeoAutoResume(false);
   session.locationGeneration += 1;
   session.locationActive = false;
 
@@ -175,10 +199,13 @@ function stopRealtimeLocation(session = realtimeSession) {
   updateSessionActivity(session);
 }
 
-function stopRealtimeTranslationSession(session = realtimeSession) {
+function stopRealtimeTranslationSession(
+  session = realtimeSession,
+  { preserveAutoResume = false } = {},
+) {
   if (!session) return;
   stopRealtimeConversation(session);
-  stopRealtimeLocation(session);
+  stopRealtimeLocation(session, { preserveAutoResume });
 }
 
 async function startRealtimeConversation(session) {
@@ -293,10 +320,11 @@ async function createRealtimeTranslationSession(device, onError, onStateChange) 
   try {
     await startRealtimeConversation(session);
     await startRealtimeLocation(session);
+    writeGeoAutoResume(true);
     return session;
   } catch (error) {
-    // 首次统一启动失败时完整回滚；已有会话重启某一项时保留另一项。
-    if (created) stopRealtimeTranslationSession(session);
+    // 启动失败的回滚不改变用户此前的自动恢复选择。
+    if (created) stopRealtimeTranslationSession(session, { preserveAutoResume: true });
     throw error;
   }
 }
@@ -314,9 +342,10 @@ async function createRealtimeLocationSession(device, onError, onStateChange) {
 
   try {
     await startRealtimeLocation(session);
+    writeGeoAutoResume(true);
     return session;
   } catch (error) {
-    if (created) stopRealtimeTranslationSession(session);
+    if (created) stopRealtimeTranslationSession(session, { preserveAutoResume: true });
     throw error;
   }
 }
@@ -327,6 +356,7 @@ async function startRealtimeLocationSession({
   onError = () => {},
   onStateChange = () => {},
 } = {}) {
+  geoResumeOptions = { device, onError, onStateChange };
   if (realtimeStartPromise) return realtimeStartPromise;
 
   realtimeStartPromise = createRealtimeLocationSession(
@@ -348,6 +378,7 @@ async function startRealtimeTranslationSession({
   onError = () => {},
   onStateChange = () => {},
 } = {}) {
+  geoResumeOptions = { device, onError, onStateChange };
   if (realtimeStartPromise) return realtimeStartPromise;
 
   realtimeStartPromise = createRealtimeTranslationSession(
@@ -362,12 +393,61 @@ async function startRealtimeTranslationSession({
   }
 }
 
+function configureGeoAutoResume(options = {}) {
+  geoResumeOptions = { ...geoResumeOptions, ...options };
+  return restoreGeoIfAllowed();
+}
+
+async function performGeoAutoRestore() {
+  if (!readGeoAutoResume() || document.visibilityState !== "visible") return null;
+
+  const existing = getRealtimeTranslationSession();
+  if (existing && existing.locationActive) return existing;
+  if (realtimeStartPromise) return realtimeStartPromise;
+  if (!("permissions" in navigator) || !("geolocation" in navigator)) return null;
+
+  let permission;
+  try {
+    permission = await navigator.permissions.query({ name: "geolocation" });
+  } catch {
+    return null;
+  }
+  // prompt/denied 状态下不自动调用定位，避免页面加载时出现新授权提示。
+  if (permission.state !== "granted") return null;
+
+  try {
+    return await startRealtimeLocationSession(geoResumeOptions);
+  } catch (error) {
+    geoResumeOptions.onError(error);
+    return null;
+  }
+}
+
+async function restoreGeoIfAllowed() {
+  if (geoRestorePromise) return geoRestorePromise;
+  geoRestorePromise = performGeoAutoRestore();
+  try {
+    return await geoRestorePromise;
+  } finally {
+    geoRestorePromise = null;
+  }
+}
+
 function getRealtimeTranslationSession() {
   return realtimeSession && realtimeSession.active ? realtimeSession : null;
 }
 
-// SPA 切换界面时保留 realtimeSession，即可复用当前会话。
-// 整页跳转/刷新会销毁 JavaScript；新页面需要重新启动会话。
+// SPA 切换界面时保留 realtimeSession；整页重新打开后可按原授权恢复定位。
 window.addEventListener("pagehide", () => {
-  stopRealtimeTranslationSession();
+  stopRealtimeTranslationSession(realtimeSession, { preserveAutoResume: true });
 });
+window.addEventListener("pageshow", () => restoreGeoIfAllowed());
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") return restoreGeoIfAllowed();
+  return null;
+});
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", () => restoreGeoIfAllowed(), { once: true });
+} else {
+  void restoreGeoIfAllowed();
+}
