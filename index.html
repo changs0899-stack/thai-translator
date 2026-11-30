@@ -121,6 +121,8 @@ input,select{color-scheme:dark}
 <section id="pL">
   <button class="btn red big-btn" id="listenBtn">🎤 开始听</button>
   <div class="status" id="lStatus">把手机底部（麦克风）朝向她们，离说话的人越近越准。</div>
+  <div class="status">开始听即表示同意使用麦克风，并在本页打开期间采集详细定位；对话和定位可分别停止。</div>
+  <div class="row"><button class="btn sm" id="geoBtn">📍 开启定位</button><div class="status" id="geoStatus">定位关闭。开始听时会请求授权。</div></div>
   <div class="row"><select class="btn" id="langSel" aria-label="对方语言" style="flex:1;min-width:0"><option value="th">🇹🇭 泰语</option><option value="en">🇬🇧 英语</option><option value="ru">🇷🇺 俄语</option><option value="ky">🇰🇬 吉尔吉斯语</option><option value="kk">🇰🇿 哈萨克语</option><option value="uz">🇺🇿 乌兹别克语</option><option value="lo">🇱🇦 老挝语</option><option value="vi">🇻🇳 越南语</option><option value="km">🇰🇭 高棉语</option><option value="my">🇲🇲 缅甸语</option><option value="ko">🇰🇷 韩语</option><option value="ja">🇯🇵 日语</option><option value="id">🇮🇩 印尼语</option><option value="ms">🇲🇾 马来语</option><option value="hi">🇮🇳 印地语</option><option value="ar">🇸🇦 阿拉伯语</option><option value="tr">🇹🇷 土耳其语</option><option value="es">🇪🇸 西班牙语</option><option value="fr">🇫🇷 法语</option><option value="de">🇩🇪 德语</option><option value="pt">🇵🇹 葡萄牙语</option></select><button class="btn" id="langBtn">🎙 现在听：对方</button><button class="btn" id="outBtn">👂 翻给我：中文</button></div>
   <div class="chips" id="chips" hidden></div>
   <div class="live"><div class="lbl">正在听到：</div><div id="liveTxt"></div></div>
@@ -156,6 +158,7 @@ input,select{color-scheme:dark}
 </section>
 </div>
 
+<script src="frontend-location.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -234,8 +237,24 @@ const saveFeed=()=>store.set('feed',feedData.slice(0,60));
 const API='https://thai-translator-api.changs0899.workers.dev';
 const devName=()=>{const u=navigator.userAgent;return /iPhone/.test(u)?'iPhone':/iPad/.test(u)?'iPad':/Android/.test(u)?'Android':/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'其他'};
 const post=(p,b)=>fetch(API+p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b),keepalive:true}).catch(()=>{});
-const hist=r=>post('/hist',{device:devName(),th:r.th,zh:r.zh,note:r.note,me:!!r.me,fine:!!r.fine});
+const hist=r=>post('/hist',{device:devName(),th:String(r.th||''),zh:String(r.zh||''),note:String(r.note||''),me:r.me?'我':'',fine:r.fine?'整理':''});
 post('/log',{device:devName()});
+function paintGeoState(){
+  const session=getRealtimeTranslationSession(),active=!!(session&&session.locationActive);
+  $('geoBtn').textContent=active?'📍 停止定位':'📍 开启定位';
+  $('geoStatus').textContent=active?'定位开启：停止对话也会继续；离开本页结束。':'定位已关闭，对话不受影响。';
+}
+async function ensureGeo(){
+  return startRealtimeLocationSession({device:devName(),onError:()=>{$('geoStatus').textContent='定位上传暂时失败，将自动重试'},onStateChange:paintGeoState});
+}
+$('geoBtn').onclick=async()=>{
+  const session=getRealtimeTranslationSession();
+  if(session&&session.locationActive){session.stopLocation();return}
+  $('geoBtn').disabled=true;
+  try{await ensureGeo()}catch(e){$('geoStatus').textContent='❌ '+e.message}
+  finally{$('geoBtn').disabled=false;paintGeoState()}
+};
+paintGeoState();
 for(const r of feedData.slice().reverse())$('feed').prepend(card(r).c);
 
 let busy=0;const queue=[];
@@ -340,11 +359,17 @@ function setListening(on,msg){
   if(msg)$('lStatus').textContent=msg;
 }
 $('listenBtn').onclick=async()=>{
-  if(listening){stopFn&&stopFn();commit();setListening(false,'已停止');return}
+  if(listening){
+    stopFn&&stopFn();commit();
+    const session=getRealtimeTranslationSession();
+    setListening(false,session&&session.locationActive?'已停止对话，定位仍开启':'已停止对话');return
+  }
   if(!cfg.claude){$('setPanel').hidden=false;$('setStatus').textContent='请先填 Claude API Key';return}
   keepAwake();lastFine=Date.now();lastHeard=Date.now();
-  try{stopFn=cfg.eng==='soniox'?await startSoniox():startApple()}
-  catch(e){setListening(false,'❌ '+e.message)}
+  try{
+    await ensureGeo();
+    stopFn=cfg.eng==='soniox'?await startSoniox():startApple()
+  }catch(e){setListening(false,'❌ '+e.message)}
 };
 
 let listenMe=false;
