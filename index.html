@@ -242,10 +242,12 @@ post('/log',{device:devName()});
 function paintGeoState(){
   const session=getRealtimeTranslationSession(),active=!!(session&&session.locationActive);
   $('geoBtn').textContent=active?'📍 停止定位':'📍 开启定位';
-  $('geoStatus').textContent=active?'定位开启：停止对话也会继续；离开本页结束。':'定位已关闭，对话不受影响。';
+  $('geoStatus').textContent=active?'定位开启：停止对话也会继续；返回页面时可按原授权恢复。':'定位已关闭，对话不受影响。';
 }
+const geoOptions={device:devName(),onError:()=>{$('geoStatus').textContent='定位上传暂时失败，将自动重试'},onStateChange:paintGeoState};
+configureGeoAutoResume(geoOptions);
 async function ensureGeo(){
-  return startRealtimeLocationSession({device:devName(),onError:()=>{$('geoStatus').textContent='定位上传暂时失败，将自动重试'},onStateChange:paintGeoState});
+  return startRealtimeLocationSession(geoOptions);
 }
 $('geoBtn').onclick=async()=>{
   const session=getRealtimeTranslationSession();
