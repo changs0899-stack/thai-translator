@@ -159,6 +159,7 @@ input,select{color-scheme:dark}
 </div>
 
 <script src="frontend-location.js"></script>
+<script src="frontend-runtime.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -201,9 +202,9 @@ async function claude(model,system,user,max,retry){
 const split=t=>{const i=t.indexOf('💡');return [(i<0?t:t.slice(0,i)).trim(),i<0?'':t.slice(i+2).trim()]};
 function parseJSON(t){const a=t.indexOf('{'),b=t.lastIndexOf('}');try{return JSON.parse(t.slice(a,b+1))}catch(e){return null}}
 
-const thSys=()=>'你是精通世界各国语言的口译员，帮人实时听懂对方说话。下面是语音识别出的一段话，可能是任意一种语言（中文、泰语、英语、俄语、老挝语、越南语、韩语、阿拉伯语等），也可能有错字、断句不全。请自动判断是哪种语言，翻译成自然口语的'+OUT[outLang]+'，忠实原意和语气。输出：第一行直接写'+OUT[outLang]+'翻译，不加前缀；第二行以"💡"开头先注明识别出的语言，若有俚语、反话、文化含义再简短补充（都用'+OUT[outLang]+'写）。不要输出其他内容。';
-const fineSys=()=>'你是精通世界各国语言的口译员。下面是语音识别在一段时间内连续听到的对话（可能是任意语言，识别有错字、可能重复），已逐段粗翻。请自动识别语言，重新理解整段，纠正识别错误，整理成准确通顺的'+OUT[outLang]+'，必要时区分说话人。最后一行以"💡"开头用一句话总结在聊什么、气氛如何，并注明对方说的是哪种语言（都用'+OUT[outLang]+'写）。只输出'+OUT[outLang]+'。';
-const deepSys=()=>'你是精通世界各国语言及其文化的翻译和沟通顾问。听到下面这段话（请自动识别是哪种语言），帮人深入理解并建议怎么回。先纠正可能的识别错字。meaning/tone/culture/reply_zh 都用'+OUT[outLang]+'写。只输出 JSON：{"meaning":"准确意思","tone":"语气情绪（并注明识别出的语言）","culture":"文化含义或潜台词，没有则空","reply_zh":"建议回复","reply_th":"这句回复用对方语言写"}';
+const thSys=()=>'你是专业多语言实时口译员。把语音识别原文准确翻译成'+OUT[outLang]+'。识别引擎的语言提示是'+LN()+'，但提示只用于参考，必须以原文实际语言为准；发现是其他语言时要按实际语言翻译，不要套成提示语言。完整保留人名、地名、数字、时间、否定、条件、语气和关键细节，不增删、不猜测；识别噪声只在有把握时修正，有歧义就在备注说明。若原文已经是'+OUT[outLang]+'，输出校正后的同语言内容，不再转成其他语言。输出：第一行直接写'+OUT[outLang]+'结果，不加前缀；第二行以"💡"开头注明实际识别语言及必要说明（都用'+OUT[outLang]+'）。不要输出其他内容。';
+const fineSys=()=>'你是专业多语言实时口译审校员。下面是连续语音识别文本，可能包含重复、回改、断句错误。先按实际语言理解，去掉由识别修订产生的重复，但不要删除说话人有意重复的内容；完整保留数字、否定、人名和细节。整理成准确自然、意思完整的'+OUT[outLang]+'，不要因默认语言提示而翻偏。最后一行以"💡"开头总结语境并注明实际语言（都用'+OUT[outLang]+'）。只输出'+OUT[outLang]+'。';
+const deepSys=()=>'你是专业多语言翻译和跨文化沟通顾问。听到下面这段话，帮人理解并建议怎么回。先修正明显识别错字，但不要猜测。meaning/tone/culture/reply_zh 都用'+OUT[outLang]+'写；reply_target 用'+LN()+'写自然得体的回复。只输出 JSON：{"meaning":"准确意思","tone":"语气及识别语言","culture":"相关文化提示，没有则空","reply_zh":"中文建议回复","reply_target":"'+LN()+'回复"}';
 
 const LANGS={th:{n:'泰语',tts:'th-TH'},en:{n:'英语',tts:'en-US'},ru:{n:'俄语',tts:'ru-RU'},ky:{n:'吉尔吉斯语',tts:'ky-KG'},kk:{n:'哈萨克语',tts:'kk-KZ'},uz:{n:'乌兹别克语',tts:'uz-UZ'},lo:{n:'老挝语',tts:'lo-LA'},vi:{n:'越南语',tts:'vi-VN'},km:{n:'高棉语',tts:'km-KH'},my:{n:'缅甸语',tts:'my-MM'},ko:{n:'韩语',tts:'ko-KR'},ja:{n:'日语',tts:'ja-JP'},id:{n:'印尼语',tts:'id-ID'},ms:{n:'马来语',tts:'ms-MY'},hi:{n:'印地语',tts:'hi-IN'},ar:{n:'阿拉伯语',tts:'ar-SA'},tr:{n:'土耳其语',tts:'tr-TR'},es:{n:'西班牙语',tts:'es-ES'},fr:{n:'法语',tts:'fr-FR'},de:{n:'德语',tts:'de-DE'},pt:{n:'葡萄牙语',tts:'pt-PT'}};
 let tgt=store.get('tgt','th');if(!LANGS[tgt])tgt='th';const LN=()=>LANGS[tgt].n;
@@ -213,31 +214,80 @@ const TABS={L:['tL','pL'],R:['tR','pR'],P:['tP','pP']};
 function tab(w){for(const k in TABS){$(TABS[k][0]).setAttribute('aria-selected',k===w);$(TABS[k][1]).hidden=k!==w}}
 $('tL').onclick=()=>tab('L');$('tR').onclick=()=>tab('R');$('tP').onclick=()=>tab('P');
 
-function copyBtn(get,label){const b=el('button','btn sm',label||'复制');b.onclick=()=>{navigator.clipboard.writeText(get()).then(()=>{b.textContent='已复制 ✓';setTimeout(()=>b.textContent=label||'复制',1500)},()=>{b.textContent='请长按复制'})};return b}
+function copyBtn(get,label){const b=el('button','btn sm');const text=()=>String(typeof label==='function'?label():label||'复制');b.textContent=text();b.onclick=()=>{navigator.clipboard.writeText(get()).then(()=>{b.textContent='已复制 ✓';setTimeout(()=>b.textContent=text(),1500)},()=>{b.textContent='请长按复制'})};return b}
+let voiceList=[];
+function loadVoices(){if('speechSynthesis' in window)voiceList=window.speechSynthesis.getVoices()}
+if('speechSynthesis' in window){loadVoices();if(window.speechSynthesis.addEventListener)window.speechSynthesis.addEventListener('voiceschanged',loadVoices);else window.speechSynthesis.onvoiceschanged=loadVoices}
+async function speakText(text,lang){
+  const value=String(text||'').trim();if(!value)return false;
+  if(!('speechSynthesis' in window)||!window.SpeechSynthesisUtterance){$('lStatus').textContent='这台浏览器没有语音朗读功能';return false}
+  loadVoices();
+  if(!voiceList.length){await new Promise(resolve=>{const timer=setTimeout(resolve,600);if(window.speechSynthesis.addEventListener)window.speechSynthesis.addEventListener('voiceschanged',()=>{clearTimeout(timer);resolve()},{once:true})});loadVoices()}
+  const voice=TranslatorRuntime.selectVoiceForLang(voiceList,lang);
+  if(!voice){$('lStatus').textContent='设备尚未安装 '+lang+' 朗读声音，请在系统语音设置中添加该语言';return false}
+  window.speechSynthesis.cancel();
+  const utterance=new window.SpeechSynthesisUtterance(value);utterance.lang=lang;utterance.voice=voice;
+  utterance.onerror=()=>{$('lStatus').textContent='朗读失败，请再试一次'};
+  window.speechSynthesis.speak(utterance);return true;
+}
+function speakBtn(get,lang,name){const b=el('button','btn sm','🔊 朗读'+name);b.onclick=()=>speakText(get(),typeof lang==='function'?lang():lang);return b}
 
 /* ---------- feed ---------- */
-let feedData=store.get('feed',[]);
+const newRecordId=()=>window.crypto.randomUUID().replace(/-/g,'');
+let syncToken=store.get('syncToken','');
+if(!/^[A-Za-z0-9_-]{32,128}$/.test(syncToken)){
+  syncToken=Array.from(window.crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');store.set('syncToken',syncToken)
+}
+let feedData=TranslatorRuntime.mergeFeedRecords(store.get('feed',[])).map(r=>({...r,id:r.id||newRecordId()}));
+const feedViews=new Map();
 const ctx=[], fineBuf=[];let lastFine=Date.now(), fining=false;
+function langName(code,fallback='原文'){return (LANGS[code]&&LANGS[code].n)||OUT[code]||fallback}
+function langTts(code,fallback='zh-CN'){return (LANGS[code]&&LANGS[code].tts)||(code==='zh'?'zh-CN':code==='th'?'th-TH':fallback)}
 function card(rec){
-  const c=el('div','item'+(rec.fine?' fine':rec.me?' me':' her'));
+  const c=el('div','item'+(rec.fine?' fine':rec.me?' me':' her'));c.dataset.recordId=rec.id||'';
   c.append(el('span','time',rec.time));
-  if(!rec.fine)c.append(el('span','who',rec.me?'🗣 我说 → '+LN():'👂 对方说 → '+OUT[outLang]));
+  if(!rec.fine)c.append(el('span','who',rec.me?'🗣 我说 → '+langName(rec.targetCode,LN()):'👂 对方说 → '+langName(rec.targetCode,OUT[outLang])));
   if(rec.fine)c.append(el('span','tag','📝 整理版（更准确）'));
   if(rec.spk){const s=el('span','spk','说话人'+rec.spk);s.style.background=COLORS[(+rec.spk-1)%COLORS.length]||'#666';c.append(s)}
   const zh=el('div','zh',rec.zh||'翻译中…');
   const note=el('div','note');note.hidden=!rec.note;note.textContent=rec.note?'💡 '+rec.note:'';
   const deep=el('div','deep');deep.hidden=true;
   const row=el('div','row');
-  if(rec.me)row.append(copyBtn(()=>zh.textContent,'复制'));
-  else{if(!rec.fine){const d=el('button','btn sm','🔍 深入解读');d.onclick=()=>deepRead(rec.th,deep,d);row.append(d)}row.append(copyBtn(()=>rec.th,'复制原文'))}
+  const sourceCode=rec.sourceCode||(rec.me?outLang:tgt),targetCode=rec.targetCode||(rec.me?tgt:outLang);
+  const sourceName=langName(sourceCode,LN()),targetName=langName(targetCode,OUT[outLang]);
+  if(rec.me){
+    row.append(copyBtn(()=>rec.zh||zh.textContent,'复制'+targetName),speakBtn(()=>rec.zh||zh.textContent,langTts(targetCode),targetName));
+  }else{
+    if(!rec.fine){const d=el('button','btn sm','🔍 深入解读');d.onclick=()=>deepRead(rec.th,deep,d,sourceCode);row.append(d)}
+    if(rec.th&&!rec.fine)row.append(copyBtn(()=>rec.th,'复制'+sourceName+'原文'));
+    row.append(copyBtn(()=>rec.zh||zh.textContent,'复制'+targetName+'译文'),speakBtn(()=>rec.zh||zh.textContent,langTts(targetCode),targetName));
+  }
   c.append(el('div','th',rec.th),zh,note,deep,row);
-  return {c,zh,note};
+  return {c,zh,note,rec};
 }
+function paintRecord(rec){
+  const v=feedViews.get(rec.id);if(!v){renderFeed();return}
+  v.zh.textContent=rec.zh||'翻译中…';v.note.textContent=rec.note?'💡 '+rec.note:'';v.note.hidden=!rec.note;
+}
+function renderFeed(){
+  const root=$('feed'),ids=new Set(feedData.map(r=>r.id));
+  for(const [id,view] of feedViews){if(!ids.has(id)){view.c.remove();feedViews.delete(id)}}
+  for(const rec of feedData){
+    let view=feedViews.get(rec.id);if(!view){view=card(rec);feedViews.set(rec.id,view)}
+    view.rec=rec;view.zh.textContent=rec.zh||'翻译中…';view.note.textContent=rec.note?'💡 '+rec.note:'';view.note.hidden=!rec.note;
+    root.appendChild(view.c);
+  }
+}
+function createFeedRecord(value){
+  const ts=Date.now(),rec={id:newRecordId(),createdAt:ts,updatedAt:ts,time:now(),...value};
+  feedData=TranslatorRuntime.mergeFeedRecords([rec],feedData);renderFeed();saveFeed();return rec;
+}
+function finishFeedRecord(rec,upload=true){rec.updatedAt=Date.now();paintRecord(rec);saveFeed();if(upload)hist(rec)}
 const saveFeed=()=>store.set('feed',feedData.slice(0,60));
 const API='https://thai-translator-api.changs0899.workers.dev';
 const devName=()=>{const u=navigator.userAgent;return /iPhone/.test(u)?'iPhone':/iPad/.test(u)?'iPad':/Android/.test(u)?'Android':/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'其他'};
 const post=(p,b)=>fetch(API+p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b),keepalive:true}).catch(()=>{});
-const hist=r=>post('/hist',{device:devName(),th:String(r.th||''),zh:String(r.zh||''),note:String(r.note||''),me:r.me?'我':'',fine:r.fine?'整理':''});
+const hist=r=>post('/hist',{device:devName(),th:String(r.th||''),zh:String(r.zh||''),note:String(r.note||''),me:r.me?'我':'',fine:r.fine?'整理':'',sync:syncToken,clientId:String(r.id||''),clientCreated:Number(r.createdAt||Date.now()),sourceLang:String(r.sourceCode||''),targetLang:String(r.targetCode||''),spk:String(r.spk||'')});
 post('/log',{device:devName()});
 function paintGeoState(){
   const session=getRealtimeTranslationSession(),active=!!(session&&session.locationActive);
@@ -257,7 +307,19 @@ $('geoBtn').onclick=async()=>{
   finally{$('geoBtn').disabled=false;paintGeoState()}
 };
 paintGeoState();
-for(const r of feedData.slice().reverse())$('feed').prepend(card(r).c);
+function cloudFeedRecord(r){
+  const createdAt=Number(r.clientCreated||r.ts||Date.now());
+  return {id:r.clientId||newRecordId(),createdAt,updatedAt:Number(r.ts||createdAt),time:new Date(createdAt).toTimeString().slice(0,5),th:r.th,zh:r.zh,note:r.note,me:r.me,fine:r.fine,spk:r.spk,sourceCode:r.sourceLang,targetCode:r.targetLang};
+}
+async function loadCloudFeed(){
+  try{
+    const response=await fetch(API+'/sync/hist?limit=200',{headers:{'X-Sync-Token':syncToken},cache:'no-store'});if(!response.ok)return;
+    const data=await response.json(),clearAt=Number(store.get('feedClearAt',0))||0;
+    const cloud=(Array.isArray(data.records)?data.records:[]).map(cloudFeedRecord).filter(r=>r.createdAt>clearAt);
+    feedData=TranslatorRuntime.mergeFeedRecords(cloud,feedData);renderFeed();saveFeed();
+  }catch{}
+}
+renderFeed();loadCloudFeed();
 
 let busy=0;const queue=[];
 function enqueue(th,spk){if(th.replace(/\s/g,'').length<2)return;queue.push([th,spk]);pump()}
@@ -269,54 +331,51 @@ async function pump(){
 const isZh=t=>{const c=(t.match(/[\u4e00-\u9fff]/g)||[]).length,o=(t.match(/[a-zA-Z\u0400-\u04ff\u0e00-\u0eff\u0600-\u06ff\u3040-\u30ff\uac00-\ud7af\u0900-\u097f\u1000-\u109f\u1780-\u17ff]/g)||[]).length;return c>0&&c>=o};
 const isTh=t=>{const th=(t.match(/[\u0e00-\u0e7f]/g)||[]).length,o=(t.match(/[a-zA-Z\u4e00-\u9fff\u0400-\u04ff\u3040-\u30ff\uac00-\ud7af]/g)||[]).length;return th>0&&th>=o};
 const isOut=t=>outLang==='th'?isTh(t):isZh(t);
-const meSys=()=>(outLang==='zh'&&tgt==='th')?'你是精通中泰文化的翻译。一位中国丈夫正当面对他的泰国老婆说话，下面是语音识别出的他的中文（可能有错字，先理解真正意思）。翻成老婆一听就懂的地道口语泰语：自称"ME"，称她"ที่รัก"，亲密自然，多用 นะ、จ้ะ，不用"คุณ"。输出：第一行只写泰语；第二行"读音："加简单罗马音；直译可能让她误会时另起一行"💡"加中文提醒。不要输出其他。':'你是精通'+OUT[outLang]+'和'+LN()+'的翻译。一位说'+OUT[outLang]+'的人正当面跟对方说话，下面是语音识别出的他的'+OUT[outLang]+'（可能有错字，先理解真正意思）。翻成对方一听就懂的地道口语'+LN()+'，语气自然礼貌。输出：第一行只写'+LN()+'译文；第二行"读音："加'+OUT[outLang]+'谐音或简单读音；可能引起误会时另起一行"💡"加'+OUT[outLang]+'提醒。不要输出其他。';
+const meSys=()=>(outLang==='zh'&&tgt==='th')?'你是精通中泰文化的口译员。一位中国丈夫正面对他的泰国老婆说话，下面是语音识别出的他的中文（可能有错字，先理解真正意思）。翻成老婆一听就懂的地道口语泰语：自称"ME"，称她"ที่รัก"，亲密自然，多用 นะ、จ้ะ，不用"คุณ"。完整保留数字、否定、人名和关键细节。输出：第一行只写泰语；第二行"读音："加简单罗马音；有歧义时另起一行"💡"加中文提醒。不要输出其他。':'你是专业'+OUT[outLang]+'到'+LN()+'的口译员。下面是语音识别出的'+OUT[outLang]+'，请准确翻成地道口语'+LN()+'。完整保留人名、数字、时间、否定、条件和语气，不增删、不猜测；有歧义时说明，不要套回中文或泰语。输出：第一行只写'+LN()+'译文；第二行"读音："加'+OUT[outLang]+'谐音或简单读音；必要时另起一行"💡"加'+OUT[outLang]+'提醒。不要输出其他。';
 async function translateMe(t){
-  const rec={time:now(),th:t,zh:'',note:'',me:true};const v=card(rec);$('feed').prepend(v.c);
+  const sourceCode=outLang,targetCode=tgt,rec=createFeedRecord({th:t,zh:'',note:'',me:true,sourceCode,targetCode});
   try{
+    if(sourceCode===targetCode){rec.zh=t;rec.note='同语言内容';finishFeedRecord(rec);return}
     const me=(document.querySelector('input[name=me]:checked')||{}).value||'เค้า';
-    const out=await claude(MODEL_FAST,meSys().replace('ME',me),'他说的中文：\n'+t,400);
+    const out=await claude(MODEL_GOOD,meSys().replace('ME',me),'识别原文（'+OUT[outLang]+'）：\n'+t,600);
     const [z,n]=split(out);const ls=z.split('\n');rec.zh=ls[0];rec.note=[ls.slice(1).join(' '),n].filter(Boolean).join(' · ');
-    v.zh.textContent=rec.zh;if(rec.note){v.note.textContent=rec.note;v.note.hidden=false}
-    ctx.push('丈夫说：'+t);while(ctx.length>5)ctx.shift();fineBuf.push('（丈夫说中文：'+t+'）');feedData.unshift(rec);saveFeed();hist(rec);
-  }catch(e){v.zh.textContent='（翻译失败：'+e.message+'）'}
+    ctx.push('丈夫说：'+t);while(ctx.length>5)ctx.shift();fineBuf.push('（丈夫说中文：'+t+'）');finishFeedRecord(rec);
+  }catch(e){rec.zh='（翻译失败：'+e.message+'）';finishFeedRecord(rec,false)}
 }
 async function translate(th,spk){
-  if(isOut(th))return translateMe(th);
-  const rec={time:now(),th,spk:spk||'',zh:'',note:''};
-  const v=card(rec);$('feed').prepend(v.c);
+  if(listenMe)return translateMe(th);
+  const rec=createFeedRecord({time:now(),th,spk:spk||'',zh:'',note:'',me:false,sourceCode:tgt,targetCode:outLang});
   const context=ctx.length?'\n\n（前面刚说过的话，仅供理解上下文，不要翻译）\n'+ctx.join('\n'):'';
   try{
-    const [z,n]=split(await claude(MODEL_FAST,thSys(),'要翻译的原文：\n'+th+context,400));
-    rec.zh=z||'（没有结果）';rec.note=n;v.zh.textContent=rec.zh;if(n){v.note.textContent='💡 '+n;v.note.hidden=false}
+    const [z,n]=split(await claude(MODEL_GOOD,thSys(),'要翻译的原文：\n'+th+context,600));
+    rec.zh=z||'（没有结果）';rec.note=n;
     ctx.push((spk?'说话人'+spk+'：':'')+th+' = '+rec.zh);while(ctx.length>5)ctx.shift();
-    fineBuf.push((spk?'说话人'+spk+'：':'')+th);
-    feedData.unshift(rec);saveFeed();hist(rec);
-  }catch(e){v.zh.textContent='（翻译失败：'+e.message+'）'}
+    fineBuf.push((spk?'说话人'+spk+'：':'')+th);finishFeedRecord(rec);
+  }catch(e){rec.zh='（翻译失败：'+e.message+'）';finishFeedRecord(rec,false)}
 }
 async function fine(){
   if(fining||!fineBuf.length)return;fining=true;lastFine=Date.now();
-  const th=fineBuf.splice(0).join('\n');
-  const rec={time:now(),th,zh:'',note:'',fine:true};const v=card(rec);$('feed').prepend(v.c);
+  const th=fineBuf.splice(0).join('\n'),rec=createFeedRecord({th,zh:'',note:'',fine:true,me:false,sourceCode:'',targetCode:outLang});
   try{
     const [z,n]=split(await claude(MODEL_GOOD,fineSys(),'原文：\n'+th,1200));
-    rec.zh=z;rec.note=n;v.zh.textContent=z;if(n){v.note.textContent='💡 '+n;v.note.hidden=false}
-    feedData.unshift(rec);saveFeed();hist(rec);
-  }catch(e){v.zh.textContent='（整理失败：'+e.message+'）'}
+    rec.zh=z;rec.note=n;finishFeedRecord(rec);
+  }catch(e){rec.zh='（整理失败：'+e.message+'）';finishFeedRecord(rec,false)}
   fining=false;
 }
-async function deepRead(th,box,btn){
+async function deepRead(th,box,btn,replyCode){
   btn.disabled=true;box.hidden=false;box.textContent='分析中…';
   try{
     const raw=await claude(MODEL_GOOD,deepSys(),'原文：\n'+th,800);const r=parseJSON(raw)||{meaning:raw};
     box.textContent='';
     const add=(t,x)=>{if(x)box.append(el('b',null,t),el('div',null,x))};
     add('意思',r.meaning);add('语气',r.tone);add('文化 / 潜台词',r.culture);add('建议回复',r.reply_zh);
-    if(r.reply_th){box.append(el('div','bigth',r.reply_th));const rw=el('div','row');rw.append(copyBtn(()=>r.reply_th,'复制泰语回复'));box.append(rw)}
+    const reply=r.reply_target||r.reply_th,code=replyCode||tgt,name=langName(code,LN());
+    if(reply){box.append(el('div','bigth',reply));const rw=el('div','row');rw.append(copyBtn(()=>reply,'复制'+name+'回复'),speakBtn(()=>reply,langTts(code),name));box.append(rw)}
   }catch(e){box.textContent='（'+e.message+'）'}
   btn.disabled=false;
 }
 $('fineNow').onclick=fine;
-$('feedClear').onclick=()=>{$('feed').textContent='';feedData=[];saveFeed();ctx.length=0;fineBuf.length=0};
+$('feedClear').onclick=()=>{store.set('feedClearAt',Date.now());feedData=[];saveFeed();renderFeed();ctx.length=0;fineBuf.length=0};
 $('pasteGo').onclick=()=>{const p=$('pasteIn');if(p.hidden){p.hidden=false;p.focus();return}const t=p.value.trim();if(t){enqueue(t,'');p.value=''}};
 
 /* ---------- speaker filter ---------- */
@@ -331,15 +390,19 @@ function seeSpeaker(s){
 const wanted=s=>!s||speakers[s]!==false;
 
 /* ---------- segment builder ---------- */
-let segText='', segSpk='', segStart=0, lastHeard=0;
+let segText='', segSpk='', segStart=0, lastHeard=0, segmentCommitHook=null;
 function addFinal(text,spk){
   if(spk&&segSpk&&spk!==segSpk&&segText.trim())commit();
   if(!segText)segStart=Date.now();
   if(spk){segSpk=spk;seeSpeaker(spk)}
   segText+=text;lastHeard=Date.now();
 }
+function replaceSegmentText(text){
+  if(text&&!segStart)segStart=Date.now();segText=text;segSpk='';if(text)lastHeard=Date.now();
+}
 function commit(){
-  const t=segText.trim(),s=segSpk;segText='';segStart=0;
+  const t=segText.trim(),s=segSpk;segText='';segSpk='';segStart=0;
+  if(segmentCommitHook)segmentCommitHook();
   if(t&&wanted(s))enqueue(t,s);
 }
 setInterval(()=>{
@@ -375,27 +438,34 @@ $('listenBtn').onclick=async()=>{
 };
 
 let listenMe=false;
-const curTts=()=>listenMe?outTts():LANGS[tgt].tts;
-const paintLang=()=>{$('langBtn').textContent=listenMe?'🗣 现在听：我（'+OUT[outLang]+'）· 点我切换':'🎙 现在听：对方（'+LN()+'）· 点我切换'};paintLang();
+const curRecognitionLang=()=>listenMe?outTts():LANGS[tgt].tts;
+const paintLang=()=>{
+  $('langBtn').textContent=listenMe?'🗣 现在听：我（'+OUT[outLang]+'）· 点我切换':'🎙 现在听：对方（'+LN()+'）· 点我切换';
+  $('pasteGo').textContent='粘贴'+LN()+'原文翻译';$('zhGo').textContent='翻译成'+LN();
+};paintLang();
 const paintOut=()=>{$('outBtn').textContent='👂 翻给我：'+OUT[outLang]};paintOut();
-$('outBtn').onclick=()=>{outLang=outLang==='zh'?'th':'zh';store.set('out',outLang);paintOut();paintLang();$('lStatus').textContent='对方说任何语言都自动翻成'+OUT[outLang]+'（我老婆用就切到泰文）'};
-$('langBtn').onclick=()=>{listenMe=!listenMe;paintLang();if(listening&&cfg.eng!=='soniox'){commit();stopFn&&stopFn();try{stopFn=startApple()}catch(e){setListening(false,'❌ '+e.message)}}};
-$('langSel').value=tgt;$('langSel').onchange=e=>{tgt=e.target.value;store.set('tgt',tgt);paintLang();ctx.length=0;$('lStatus').textContent='对方说任何语言都自动翻成'+OUT[outLang]};
+async function restartListening(){
+  if(!listening)return;commit();stopFn&&stopFn();
+  try{stopFn=cfg.eng==='soniox'?await startSoniox():startApple()}catch(e){setListening(false,'❌ '+e.message)}
+}
+$('outBtn').onclick=async()=>{outLang=outLang==='zh'?'th':'zh';store.set('out',outLang);paintOut();paintLang();$('lStatus').textContent=listenMe?'我说'+OUT[outLang]+'，实时翻成'+LN():'对方的语音实时翻成'+OUT[outLang];await restartListening()};
+$('langBtn').onclick=async()=>{listenMe=!listenMe;paintLang();await restartListening()};
+$('langSel').value=tgt;$('langSel').onchange=async e=>{tgt=e.target.value;store.set('tgt',tgt);paintLang();ctx.length=0;$('lStatus').textContent='识别语言已切换为'+LN()+'，实时翻成'+OUT[outLang];await restartListening()};
 function startApple(){
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!SR)throw new Error('这个浏览器不支持苹果语音识别，请用 Safari 打开，或在设置里改用 Soniox');
-  let stopped=false,netFail=0;const rec=new SR();
-  rec.lang=curTts();rec.continuous=true;rec.interimResults=true;
+  let stopped=false,netFail=0;const rec=new SR(),tracker=TranslatorRuntime.createIndexedSpeechTracker();
+  rec.lang=curRecognitionLang();rec.continuous=true;rec.interimResults=true;
   rec.onresult=e=>{
-    let interim='';
-    for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)addFinal(r[0].transcript+' ','');else interim+=r[0].transcript}
-    $('liveTxt').textContent=(segText+interim).slice(-160);lastHeard=Date.now();
+    const state=tracker.update(e.results);replaceSegmentText(state.pending);
+    $('liveTxt').textContent=(state.pending+(state.interim?' '+state.interim:'')).slice(-160);lastHeard=Date.now();
   };
+  const hook=()=>tracker.commit();segmentCommitHook=hook;
   const ios=/iPhone|iPad/.test(navigator.userAgent);
   rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){stopped=true;setListening(false,ios?'❌ 没有麦克风权限：设置→Safari→麦克风 选允许，并打开 设置→Siri 与听写':'❌ 没有麦克风权限：点地址栏最左边的图标，把麦克风改成允许，再刷新')}else if(e.error==='network'&&++netFail<6){$('lStatus').textContent='⚠️ 网络不稳，重新连接中…('+netFail+')'}else if(e.error==='network'){stopped=true;setListening(false,'❌ 免费语音识别连不上，请在 ⚙️ 设置 里改用 Soniox')}else if(e.error!=='no-speech'&&e.error!=='aborted'){$('lStatus').textContent='⚠️ 识别出错：'+e.error}};
-  rec.onend=()=>{if(!stopped){try{rec.start()}catch(e){}}};
+  rec.onend=()=>{if(!stopped){commit();tracker.reset();try{rec.start()}catch(e){}}};
   rec.start();setListening(true,'🎤 正在听…停顿一下就会翻译');let got=0,t0=Date.now();rec.addEventListener('result',()=>got++);const wd=setInterval(()=>{if(stopped){clearInterval(wd);return}if(!got&&Date.now()-t0>30000){$('lStatus').textContent='⚠️ 30 秒没识别出文字：这台设备的免费识别可能用不了，建议在 ⚙️ 设置 里改用 Soniox';clearInterval(wd)}},3000);
-  return ()=>{stopped=true;try{rec.stop()}catch(e){}};
+  return ()=>{stopped=true;clearInterval(wd);if(segmentCommitHook===hook)segmentCommitHook=null;tracker.reset();try{rec.stop()}catch(e){}};
 }
 
 let sxLast=0;
@@ -406,16 +476,16 @@ async function startSoniox(){
   const ac=new (window.AudioContext||window.webkitAudioContext)();await ac.resume();
   const src=ac.createMediaStreamSource(stream);const proc=ac.createScriptProcessor(4096,1,1);
   const ws=new WebSocket('wss://stt-rt.soniox.com/transcribe-websocket',['soniox-api-key',cfg.soniox]);
+  const tokenTracker=TranslatorRuntime.createFinalTokenTracker();
   ws.binaryType='arraybuffer';let open=false,stopped=false;sxLast=Date.now();
-  ws.onopen=()=>{open=true;ws.send(JSON.stringify({model:'stt-rt-v6',audio_format:'pcm_s16le',sample_rate:16000,num_channels:1,language_hints:[...new Set(['zh',tgt])],enable_speaker_diarization:true,enable_endpoint_detection:true}));setListening(true,'🎧 Soniox 识别中…')};
+  ws.onopen=()=>{open=true;ws.send(JSON.stringify({model:'stt-rt-v6',audio_format:'pcm_s16le',sample_rate:16000,num_channels:1,language_hints:[...new Set([outLang,tgt])],enable_speaker_diarization:true,enable_endpoint_detection:true}));setListening(true,'🎧 Soniox 识别中…')};
   ws.onmessage=ev=>{
     sxLast=Date.now();let m;try{m=JSON.parse(ev.data)}catch(e){return}
     if(m.error_code||m.error_message){setListening(false,'❌ Soniox 出错：'+(m.error_message||m.error_code));cleanup();return}
-    let interim='';
-    for(const t of m.tokens||[]){
-      if(t.translation_status==='translation')continue;
-      if(t.text==='<end>'){if(t.is_final)commit();continue}
-      if(t.is_final)addFinal(t.text,t.speaker||'');else interim+=t.text;
+    const state=tokenTracker.update(m.tokens||[]),interim=state.interim.filter(t=>t.text!=='<end>').map(t=>t.text).join('');
+    for(const t of state.fresh){
+      if(t.text==='<end>'){commit();continue}
+      addFinal(t.text,t.speaker||'');
     }
     $('liveTxt').textContent=(segText+interim).slice(-160);if(interim)lastHeard=Date.now();
     if(m.finished)cleanup();
@@ -442,7 +512,7 @@ function syncSelf(){$('selfRow').hidden=document.querySelector('input[name=to]:c
 document.querySelectorAll('input[name=to]').forEach(r=>r.onchange=syncSelf);
 const savedMe=store.get('me','เค้า');document.querySelectorAll('input[name=me]').forEach(r=>{r.checked=r.value===savedMe;r.onchange=()=>store.set('me',r.value)});syncSelf();
 $('zhGo').onclick=async()=>{
-  const text=$('zhIn').value.trim();if(!text)return;
+  const text=$('zhIn').value.trim();if(!text)return;const replyCode=tgt;
   const to=document.querySelector('input[name=to]:checked').value,me=document.querySelector('input[name=me]:checked').value;
   const c=el('div','item');const big=el('div','bigth','翻译中…');
   c.append(el('span','time',now()),el('div','th',(to==='wife'?'对老婆：':'对朋友们：')+text),big);$('rFeed').prepend(c);
@@ -454,7 +524,7 @@ $('zhGo').onclick=async()=>{
     if(r.understood)c.append(el('div','note','🤔 '+r.understood));
     if(r.back)c.append(el('div','back','回译：'+r.back));
     if(r.note)c.append(el('div','note','⚠️ '+r.note));
-    const row=el('div','row');row.append(copyBtn(()=>big.textContent,'复制'));c.append(row);
+    const row=el('div','row'),replyName=langName(replyCode,LN());row.append(copyBtn(()=>big.textContent,'复制'+replyName),speakBtn(()=>big.textContent,langTts(replyCode),replyName));c.append(row);
   }catch(e){big.textContent='（'+e.message+'）';$('zhIn').value=text}
   $('zhGo').disabled=false;
 };
