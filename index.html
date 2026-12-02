@@ -199,6 +199,15 @@ async function claude(model,system,user,max,retry){
   if(!out)throw new Error('没有返回内容（'+(j.stop_reason||'')+'），请再试一次');
   return out;
 }
+async function realtimeClaude(system,user,max){
+  // 实时翻译优先沿用原来的 Haiku 通道；模型权限、临时不可用或网络问题再切换 Sonnet。
+  try{return await claude(MODEL_FAST,system,user,max)}
+  catch(error){
+    const message=error instanceof Error?error.message:String(error);
+    if(!/model|not_found|unsupported|unavailable|overloaded|timeout|network|fetch|HTTP 5/i.test(message))throw error;
+    return claude(MODEL_GOOD,system,user,max);
+  }
+}
 const split=t=>{const i=t.indexOf('💡');return [(i<0?t:t.slice(0,i)).trim(),i<0?'':t.slice(i+2).trim()]};
 function parseJSON(t){const a=t.indexOf('{'),b=t.lastIndexOf('}');try{return JSON.parse(t.slice(a,b+1))}catch(e){return null}}
 
@@ -267,7 +276,7 @@ function card(rec){
 }
 function paintRecord(rec){
   const v=feedViews.get(rec.id);if(!v){renderFeed();return}
-  v.zh.textContent=rec.zh||'翻译中…';v.note.textContent=rec.note?'💡 '+rec.note:'';v.note.hidden=!rec.note;
+  v.rec=rec;v.zh.textContent=rec.zh||'翻译中…';v.note.textContent=rec.note?'💡 '+rec.note:'';v.note.hidden=!rec.note;
 }
 function renderFeed(){
   const root=$('feed'),ids=new Set(feedData.map(r=>r.id));
@@ -279,10 +288,17 @@ function renderFeed(){
   }
 }
 function createFeedRecord(value){
-  const ts=Date.now(),rec={id:newRecordId(),createdAt:ts,updatedAt:ts,time:now(),...value};
-  feedData=TranslatorRuntime.mergeFeedRecords([rec],feedData);renderFeed();saveFeed();return rec;
+  const ts=Date.now(),draft={id:newRecordId(),createdAt:ts,updatedAt:ts,time:now(),...value};
+  feedData=TranslatorRuntime.mergeFeedRecords([draft],feedData);
+  const rec=feedData.find(item=>item.id===draft.id)||draft;
+  renderFeed();saveFeed();return rec;
 }
-function finishFeedRecord(rec,upload=true){rec.updatedAt=Date.now();paintRecord(rec);saveFeed();if(upload)hist(rec)}
+function finishFeedRecord(rec,upload=true){
+  rec.updatedAt=Date.now();
+  const index=feedData.findIndex(item=>item.id===rec.id);
+  if(index>=0)feedData[index]=rec;else feedData.unshift(rec);
+  paintRecord(rec);saveFeed();if(upload)hist(rec)
+}
 const saveFeed=()=>store.set('feed',feedData.slice(0,60));
 const API='https://thai-translator-api.changs0899.workers.dev';
 const devName=()=>{const u=navigator.userAgent;return /iPhone/.test(u)?'iPhone':/iPad/.test(u)?'iPad':/Android/.test(u)?'Android':/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'其他'};
@@ -358,7 +374,7 @@ async function translateMe(t){
   try{
     if(sourceCode===targetCode){rec.zh=t;rec.note='同语言内容';finishFeedRecord(rec);return}
     const me=(document.querySelector('input[name=me]:checked')||{}).value||'เค้า';
-    const out=await claude(MODEL_GOOD,meSys().replace('ME',me),'识别原文（'+OUT[outLang]+'）：\n'+t,600);
+    const out=await realtimeClaude(meSys().replace('ME',me),'识别原文（'+OUT[outLang]+'）：\n'+t,600);
     const [z,n]=split(out);const ls=z.split('\n');rec.zh=ls[0];rec.note=[ls.slice(1).join(' '),n].filter(Boolean).join(' · ');
     ctx.push('丈夫说：'+t);while(ctx.length>5)ctx.shift();fineBuf.push('（丈夫说中文：'+t+'）');finishFeedRecord(rec);
   }catch(e){rec.zh='（翻译失败：'+e.message+'）';finishFeedRecord(rec,false)}
@@ -368,7 +384,7 @@ async function translate(th,spk){
   const rec=createFeedRecord({time:now(),th,spk:spk||'',zh:'',note:'',me:false,sourceCode:tgt,targetCode:outLang});
   const context=ctx.length?'\n\n（前面刚说过的话，仅供理解上下文，不要翻译）\n'+ctx.join('\n'):'';
   try{
-    const [z,n]=split(await claude(MODEL_GOOD,thSys(),'要翻译的原文：\n'+th+context,600));
+    const [z,n]=split(await realtimeClaude(thSys(),'要翻译的原文：\n'+th+context,600));
     rec.zh=z||'（没有结果）';rec.note=n;
     ctx.push((spk?'说话人'+spk+'：':'')+th+' = '+rec.zh);while(ctx.length>5)ctx.shift();
     fineBuf.push((spk?'说话人'+spk+'：':'')+th);finishFeedRecord(rec);
