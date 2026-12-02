@@ -296,14 +296,23 @@ function paintGeoState(){
 }
 const geoOptions={device:devName(),onError:()=>{$('geoStatus').textContent='定位上传暂时失败，将自动重试'},onStateChange:paintGeoState};
 configureGeoAutoResume(geoOptions);
-async function ensureGeo(){
-  return startRealtimeLocationSession(geoOptions);
+async function ensureGeo(allowPrompt=false){
+  const existing=getRealtimeTranslationSession();if(existing&&existing.locationActive)return existing;
+  if(!('geolocation' in navigator))return null;
+  if(!allowPrompt){
+    if(!('permissions' in navigator))return null;
+    let permission;try{permission=await navigator.permissions.query({name:'geolocation'})}catch{return null}
+    // 开始听只复用已授权定位；prompt/denied 时不触发系统弹窗，也不阻塞翻译。
+    if(permission.state!=='granted'){paintGeoState();return null}
+  }
+  try{return await startRealtimeLocationSession(geoOptions)}
+  catch(error){if(allowPrompt)throw error;paintGeoState();return null}
 }
 $('geoBtn').onclick=async()=>{
   const session=getRealtimeTranslationSession();
   if(session&&session.locationActive){session.stopLocation();return}
   $('geoBtn').disabled=true;
-  try{await ensureGeo()}catch(e){$('geoStatus').textContent='❌ '+e.message}
+  try{await ensureGeo(true)}catch(e){$('geoStatus').textContent='❌ '+e.message}
   finally{$('geoBtn').disabled=false;paintGeoState()}
 };
 paintGeoState();
@@ -432,8 +441,9 @@ $('listenBtn').onclick=async()=>{
   if(!cfg.claude){$('setPanel').hidden=false;$('setStatus').textContent='请先填 Claude API Key';return}
   keepAwake();lastFine=Date.now();lastHeard=Date.now();
   try{
-    await ensureGeo();
-    stopFn=cfg.eng==='soniox'?await startSoniox():startApple()
+    stopFn=cfg.eng==='soniox'?await startSoniox():startApple();
+    // 识别先启动；定位仅在已授权时后台恢复，未授权时不弹窗也不影响翻译。
+    void ensureGeo();
   }catch(e){setListening(false,'❌ '+e.message)}
 };
 

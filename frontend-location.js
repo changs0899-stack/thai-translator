@@ -248,7 +248,7 @@ async function startRealtimeLocation(session) {
     firstGeo = positionToGeo(await requestCurrentPosition({ maximumAge: 5000 }));
     if (!firstGeo) throw new Error("Invalid location");
   } catch {
-    throw new Error("需要定位权限才能开启实时翻译");
+    throw new Error("定位暂不可用，实时翻译可继续");
   }
 
   session.latestGeo = firstGeo;
