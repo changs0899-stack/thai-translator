@@ -188,14 +188,25 @@ if(!cfg.claude)$('setPanel').hidden=false;
 
 /* ---------- Claude API ---------- */
 const MODEL_FAST='claude-haiku-5-5', MODEL_GOOD='claude-sonnet-5-5';
-async function claude(model,system,user,max,retry){
+async function fetchJsonWithTimeout(url,options,timeoutMs){
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs);
+  try{
+    const response=await fetch(url,{...options,signal:controller.signal});
+    const data=await response.json().catch(()=>({}));
+    return {response,data};
+  }catch(error){
+    if(error&&error.name==='AbortError')throw new Error('翻译请求超时（timeout）');
+    throw error;
+  }finally{clearTimeout(timer)}
+}
+async function claude(model,system,user,max,retry,timeoutMs){
   if(!cfg.claude)throw new Error('请先在 ⚙️ 设置 里填 Claude API Key');
-  const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':cfg.claude,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-    body:JSON.stringify({model,max_tokens:Math.max(max||600,4000),system,messages:[{role:'user',content:user}]})});
-  const j=await r.json().catch(()=>({}));
+  const timeout=Number(window.__claudeTimeoutMs)||timeoutMs||(model===MODEL_FAST?12000:20000);
+  const {response:r,data:j}=await fetchJsonWithTimeout('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':cfg.claude,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+    body:JSON.stringify({model,max_tokens:Math.max(max||600,20),system,messages:[{role:'user',content:user}]})},timeout);
   if(!r.ok)throw new Error((j.error&&j.error.message)||('HTTP '+r.status));
   const out=(j.content||[]).map(c=>c.text||'').join('').trim();
-  if(!out&&!retry)return claude(model,system,user,max,1);
+  if(!out&&!retry)return claude(model,system,user,max,1,timeoutMs);
   if(!out)throw new Error('没有返回内容（'+(j.stop_reason||'')+'），请再试一次');
   return out;
 }
